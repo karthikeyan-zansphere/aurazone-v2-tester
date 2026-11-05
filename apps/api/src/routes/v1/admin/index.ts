@@ -563,6 +563,14 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       return sendError(reply, "You cannot reassign to this store", 403);
     }
 
+    // [TC-CPN-032] Guard: usageLimit must not be set below existing usedCount
+    if (body.usageLimit !== undefined && body.usageLimit !== null && body.usageLimit !== 0) {
+      const newLimit = Number(body.usageLimit);
+      if (!isNaN(newLimit) && newLimit < existing.usedCount) {
+        return sendError(reply, 'Cannot set usage limit (' + newLimit + ') lower than current redemption count (' + existing.usedCount + ')', 400);
+      }
+    }
+
     const isProductSpecific = body.isProductSpecific !== undefined ? Boolean(body.isProductSpecific) : existing.isProductSpecific;
     const productIds: string[] | undefined = Array.isArray(body.productIds) ? body.productIds : undefined;
 
