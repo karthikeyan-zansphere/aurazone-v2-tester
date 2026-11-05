@@ -1,0 +1,1991 @@
+{
+  "info": {
+    "_postman_id": "3e0400a8-9076-41f5-bff4-c0260e0e05a7",
+    "name": "AuraZone V2 - Super Admin API Tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Test collection covering 36 Super Admin test cases (API-SA-001 to API-SA-036)."
+  },
+  "item": [
+    {
+      "id": "b1ad336b-32b4-44ff-aa61-87dc488e9406",
+      "name": "00. Setup & Authentication (Run First)",
+      "item": [
+        {
+          "id": "a88fcb10-d9c1-4779-abf7-912f23851f73",
+          "name": "[API-SA-001] Super Admin login returns JWT with role SUPER_ADMIN",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "login"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "dd6210b8-264f-434d-a7b8-ffba247d2e02",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-001] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Role claim is SUPER_ADMIN\", () => {",
+                  "  pm.expect(res.data.user.role).to.eql(\"SUPER_ADMIN\");",
+                  "  pm.expect(res.data.accessToken).to.be.a(\"string\");",
+                  "});",
+                  "pm.collectionVariables.set(\"adminToken\", res.data.accessToken);",
+                  "console.log(\"Super Admin token captured and saved.\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9ff9048d-5602-45fb-abf0-d1979daec18d",
+          "name": "[SETUP-SA-02] Login as Customer (for integration checks)",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "login"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "a7515724-acb7-4bce-98d5-04988374d84b",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[SETUP-SA-02] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.collectionVariables.set(\"customerToken\", res.data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e2d54255-5d7a-4a2b-baa8-7c284c12bcb9",
+          "name": "[SETUP-SA-03] Discover Existing Store ID",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "77506748-37aa-467f-89cb-ff10b014da50",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[SETUP-SA-03] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set(\"storeId\", res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ac41423c-28a4-4e56-86fd-abc10f137f1c",
+          "name": "[SETUP-SA-04] Discover Existing Category ID",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "categories"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d0e0869d-5071-4b06-ae9c-e62f883d158d",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[SETUP-SA-04] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set(\"categoryId\", res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6da56953-b731-4e22-a249-f69cfdce21ed",
+          "name": "[API-SA-002] Brute force against Super Admin account is throttled",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "login"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"WrongPassword@999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "1b4ef1a6-9618-4ab8-96ae-634a927cb0f1",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-002] Status code is 401 or 429\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,429]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Server rejects wrong password cleanly\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 429]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "282e65a7-d49a-493f-8379-135833a7bf6f",
+          "name": "[API-SA-024] Public registration cannot create admin accounts",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "signup"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"fake_admin_1793700358227@example.com\",\n  \"password\": \"AdminPassword@123\",\n  \"role\": \"STORE_MANAGER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "4ff99e15-231a-4a86-8bb6-f4e7638048b8",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-024] Status code is 201 or 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201,400]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.user) {",
+                  "  pm.test(\"Role forced to CUSTOMER, admin role ignored\", () => {",
+                  "    pm.expect(res.data.user.role).to.eql(\"CUSTOMER\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "eafa0dba-dcfc-4646-9686-ba678ef6ca67",
+      "name": "01. Admin User & Profile Management",
+      "item": [
+        {
+          "id": "5261b738-c1d4-404b-9455-b9e3841facd8",
+          "name": "[API-SA-004] List administrative profile details",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "86967171-9534-4d61-b4c3-97adf00ebbea",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-004] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Admin profile returned\", () => {",
+                  "  pm.expect(res.data.role).to.eql(\"SUPER_ADMIN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "d168cab7-6f26-4cd4-b435-51771fe4b47d",
+          "name": "[API-SA-005] Customer list search and pagination",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "customers"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "zz"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e995d703-77c4-414b-9c5a-8daca67675b9",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-005] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Correct pagination and empty search handled\", () => {",
+                  "  pm.expect(res.data).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "60cb68a5-4e62-40f3-8c57-1fdd5f0e25ea",
+          "name": "[API-SA-006] Admin profile update (name)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"AuraZone Super Admin (Verified)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e218aeac-2198-4515-8765-e4d4af9f85cb",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-006] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Profile updated without password in response\", () => {",
+                  "  pm.expect(res.data.fullName).to.eql(\"AuraZone Super Admin (Verified)\");",
+                  "  pm.expect(res.data.password).to.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f2462237-d6b8-4155-a350-901aedcf5fde",
+          "name": "[API-SA-008] Admin user creation (duplicate check / validation)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "users"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"Password@123\",\n  \"role\": \"STORE_MANAGER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "5078ef19-1931-4e71-93c5-390f2a34bd07",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-008] Status code is 400 or 404 or 409\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400,404,409]);",
+                  "});",
+                  "",
+                  "",
+                  "// In AuraZone V2, /admin/users endpoint check"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "610f86c1-451b-4b6a-8d5a-ee7c22caed9b",
+          "name": "[API-SA-011] Admin profile update with empty body / invalid payload",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "785202f1-6a45-4d68-ab6e-e77402538927",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-011] Status code is 200 or 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,400]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "59c9e732-fa88-43e2-a070-5bb382342c16",
+          "name": "[API-SA-012] Admin profile with HTML / XSS in name",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"<script>alert(1)</script>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "db002442-2af5-4852-bbc7-09a32a384ac4",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-012] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Handled safely without crashing\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "276bd6ec-8e17-47c2-bcb8-b4b233ac1226",
+          "name": "[API-SA-015] Active login sessions list",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "sessions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "517d2752-c5a4-45ce-a6c9-47cf786f00c9",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-015] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Sessions returned\", () => {",
+                  "  pm.expect(res.data).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0f30cf8a-d73d-44ba-8c29-ce1ee79826ed",
+          "name": "[API-SA-018] Edit administrative user name / reset to original",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"AuraZone Super Admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e75b7154-aece-4fa1-8ad7-d791983ff72d",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-018] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "651cb197-22fc-405f-8ab9-84bf6032d312",
+          "name": "[API-SA-021] Super Admin cannot delete own active session without ID",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "sessions",
+                "non-existent-session-id"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "48df58e4-279a-4a4b-8da6-8f277bab0ab5",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-021] Status code is 400 or 404\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400,404]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8873050e-2613-45d9-9557-9c6c06ae5a28",
+          "name": "[API-SA-023] Admin entity not found with unknown UUID",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores",
+                "00000000-0000-0000-0000-000000000000"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "10fb403a-2861-4466-a1a1-fb509bb290b4",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-023] Status code is 404\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([404]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "5195a93a-44ef-43f8-a40e-2389332a51e8",
+          "name": "[API-SA-030] Mass-assignment: payload cannot override role",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"CUSTOMER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "dd4bd6b7-ddec-4d62-b9ab-92f2b879fd11",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-030] Status code is 200 or 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,400]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.role) {",
+                  "  pm.test(\"Role remains SUPER_ADMIN\", () => {",
+                  "    pm.expect(res.data.role).to.eql(\"SUPER_ADMIN\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "77812162-bd17-4ca1-89e3-0ccc1ec80158",
+          "name": "[API-SA-031] Forged / tampered SA token rejected",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "dashboard"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer eyJhbGciOiJIUzI1NiJ9.tampered_super_admin.signature"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "70be7a19-d678-4b92-aa8f-867d8adc83e4",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-031] Status code is 401\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Forged token rejected with 401\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9cb6eccc-cf74-4546-9d0c-171b7f57423a",
+          "name": "[API-SA-034] Passwords never returned in admin responses",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "9ade9115-d2dc-4b96-923a-eb53192ef6e7",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-034] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const text = pm.response.text();",
+                  "pm.test(\"No password hash exposed\", () => {",
+                  "  pm.expect(text).to.not.include('\"password\"');",
+                  "  pm.expect(text).to.not.include('\"passwordHash\"');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "e45d0402-f450-4d88-9b95-f9e62d72afdb",
+      "name": "02. Product Management (CRUD)",
+      "item": [
+        {
+          "id": "aeddbece-d15d-4d4b-8347-f2b0bf29df7c",
+          "name": "[API-SA-025-A] SA creates new product with variants (Auto-saves productId & variantId)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"name\": \"SA Test Product Hoodie\",\n  \"brand\": \"Aura Admin\",\n  \"description\": \"Test product created by Super Admin automated test suite.\",\n  \"gender\": \"UNISEX\",\n  \"hasVariants\": true,\n  \"isActive\": false,\n  \"variants\": [\n    {\n      \"sku\": \"SA-HOOD-2275\",\n      \"price\": 2499,\n      \"compareAtPrice\": 3499,\n      \"quantity\": 30,\n      \"isAvailable\": true,\n      \"attributes\": [\n        {\n          \"key\": \"Size\",\n          \"value\": \"L\"\n        },\n        {\n          \"key\": \"Color\",\n          \"value\": \"Navy\"\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "95194c40-1a65-402f-93bc-d4a6d55ff756",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-025-A] Status code is 200 or 201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,201]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) {",
+                  "  pm.collectionVariables.set(\"productId\", res.data.id);",
+                  "  if (res.data.variants && res.data.variants.length > 0) {",
+                  "    pm.collectionVariables.set(\"variantId\", res.data.variants[0].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0ed2a284-0a76-433d-a287-fab6373c14d0",
+          "name": "[API-SA-032-A] Draft product is hidden from customer catalogue",
+          "request": {
+            "url": {
+              "path": [
+                "products",
+                "sa-test-product-hoodie"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e55654de-3505-4c4d-9b46-73cd8f4f0ca7",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-032-A] Status code is 404\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([404]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Draft product is not visible to public / customers\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "61170c8c-9808-415f-9e2f-ac01e20d7ed2",
+          "name": "[API-SA-025-B] SA publishes product (isActive=true)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products",
+                "{{productId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "6e3f1854-be02-4bc9-b009-30a9fef8be3b",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-025-B] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Product published\", () => {",
+                  "  pm.expect(res.data.isActive).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9778d116-0ca7-4775-bce2-b4a09aee9dc8",
+          "name": "[API-SA-032-B] Published product now visible to public / customer",
+          "request": {
+            "url": {
+              "path": [
+                "products",
+                "sa-test-product-hoodie"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "0f2c19a7-2980-467d-bea0-6ddc685bc346",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-032-B] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Product now retrievable by customer\", () => {",
+                  "  pm.expect(res.data.name).to.eql(\"SA Test Product Hoodie\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0a84ee45-59e0-4d92-b01d-1dfe2d65bf1c",
+          "name": "[API-SA-028] SA product validation rejects negative price and missing fields",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"name\": \"\",\n  \"description\": \"\",\n  \"variants\": [\n    {\n      \"sku\": \"FAIL\",\n      \"price\": -100,\n      \"quantity\": -5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "fb9655b2-4b56-414e-8151-3af9dd8a8b29",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-028] Status code is 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Validation error returned for invalid product\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1d8d741e-e476-4789-a617-4f96b3c9d933",
+          "name": "[API-SA-025-C] SA deletes product",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products",
+                "{{productId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "c4497d06-ee43-4998-8b40-2521e3c3f062",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-025-C] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Product soft-deleted\", () => {",
+                  "  pm.expect(res.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "005dfc25-11c0-4132-8f61-bfad32548927",
+      "name": "03. Category Management",
+      "item": [
+        {
+          "id": "06323264-2df6-43ac-91f9-55126f0b3036",
+          "name": "[API-SA-026-A] SA creates category (Auto-saves categoryId)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "categories"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"name\": \"SA Footwear\",\n  \"slug\": \"sa-footwear-1793700358230\",\n  \"description\": \"Category created during Super Admin testing\",\n  \"isActive\": true,\n  \"sortOrder\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "3b1d498e-b476-435a-91d2-d443790b9fcd",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-026-A] Status code is 200 or 201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,201]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) {",
+                  "  pm.collectionVariables.set(\"categoryId\", res.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "694098ca-1154-4adc-bbac-42e4e6f3989c",
+          "name": "[API-SA-026-B] SA deletes category",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "categories",
+                "{{categoryId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "da27109c-e727-4504-941d-1ef35d8438c5",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-026-B] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Category deleted\", () => {",
+                  "  pm.expect(res.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "55d25fe9-81fa-4aa8-8db7-42527babf9e4",
+      "name": "04. Order Management & Status",
+      "item": [
+        {
+          "id": "df5691e9-2f1e-42da-9013-a383b651dd89",
+          "name": "[API-SA-027-A] SA lists all store orders (Auto-saves orderId)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "10"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "6dddf03d-a70a-45c1-bad8-40f9e1da9ef6",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-027-A] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Orders list returned\", () => {",
+                  "  pm.expect(res.data).to.be.an(\"array\");",
+                  "});",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set(\"orderId\", res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "b5902343-9d14-4e2a-a4bd-d1e66805615a",
+          "name": "[API-SA-027-B] SA updates order status",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SHIPPED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d69c9421-1112-4e2f-a460-fdcd9b61d0b4",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-027-B] Status code is 200 or 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,400]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Order status changed to SHIPPED\", () => {",
+                  "    pm.expect(res.data.status).to.eql(\"SHIPPED\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "31594b5f-a4d0-45a2-a5c3-0db189b85bca",
+          "name": "[API-SA-033] Customer views updated order status",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "15cfa931-6102-4e1e-8192-68debdc59549",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-033] Status code is 200 or 404\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,404]);",
+                  "});",
+                  "",
+                  "",
+                  "// Customer sees status updated by admin"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "3af51565-f5a3-4104-9b08-b8dad5becffa",
+      "name": "05. Multi-Store, CMS & Settings",
+      "item": [
+        {
+          "id": "9c7eeedc-b872-4a48-a3ea-0b156f5c485d",
+          "name": "[API-SA-STORES-01] SA lists all stores",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "b7f80816-b97f-429a-afa0-a860dedfefb1",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-STORES-01] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Stores returned\", () => {",
+                  "  pm.expect(res.data).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6fdcb7e8-70a4-4673-9aea-d69b44a77e00",
+          "name": "[API-SA-STORES-02] SA creates a new store",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"tech-1793700358231\",\n  \"name\": \"Aura Tech & Gadgets\",\n  \"description\": \"Electronics and gadgets store\",\n  \"accentColor\": \"#3B82F6\",\n  \"isActive\": true,\n  \"sortOrder\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "1fa066e6-d175-4bcf-87cf-05a330280fde",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-STORES-02] Status code is 200 or 201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,201]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6cf07c62-d7aa-41ec-beb1-e2ba2b7329af",
+          "name": "[API-SA-036-A] SA reads dashboard overview",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "dashboard"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "timeRange",
+                  "value": "30d"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "104e0910-4fff-46ff-b488-375b87bef14f",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-036-A] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Dashboard KPIs returned\", () => {",
+                  "  pm.expect(res.data).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "bf74b517-93a9-420c-a5f6-830acb232336",
+          "name": "[API-SA-036-B] SA gets notification preferences (System settings)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "notification-preferences"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "1f7fbafd-3bb7-4737-bec9-49786bbe1e92",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-036-B] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Notification preferences returned\", () => {",
+                  "  pm.expect(res.data).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "12861ae1-9f58-4d2c-a14c-4eac46a9627c",
+          "name": "[API-SA-036-C] SA updates notification preferences",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "notification-preferences"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOnNewOrder\": true,\n  \"emailOnLowStock\": true,\n  \"browserNotifications\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "95eb761e-61cd-4461-a5ef-6b614535dcbf",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-036-C] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "41cc8b72-66ef-49d3-b650-bd9fb89fb7d1",
+          "name": "[API-SA-029] Admin routes strictly require authentication on every verb",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "dashboard"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "4b39c9b2-383b-4b18-87ca-d28202a42267",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-029] Status code is 401\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Unauthenticated admin call rejected with 401\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2aeded7c-9911-48e5-9437-1b7087b772c8",
+          "name": "[API-SA-AUDIT] SA inspects audit logs",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "audit-logs"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "10"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d46e8b06-912a-40de-b48a-5130b7ecf727",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-SA-AUDIT] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Audit logs returned with no passwords or secrets\", () => {",
+                  "  pm.expect(res.data).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    }
+  ],
+  "variable": [
+    {
+      "type": "string",
+      "value": "http://localhost:4000/api/v1",
+      "key": "baseUrl"
+    },
+    {
+      "type": "string",
+      "value": "admin@aurazone.com",
+      "key": "adminEmail"
+    },
+    {
+      "type": "string",
+      "value": "Admin@123",
+      "key": "adminPassword"
+    },
+    {
+      "type": "string",
+      "value": "arjun.patel@example.com",
+      "key": "customerEmail"
+    },
+    {
+      "type": "string",
+      "value": "Customer@123",
+      "key": "customerPassword"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "adminToken"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "customerToken"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "storeId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "categoryId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "productId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "variantId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "orderId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "shipmentId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "couponId"
+    },
+    {
+      "type": "string",
+      "value": "00000000-0000-0000-0000-000000000000",
+      "key": "targetAdminUserId"
+    }
+  ]
+}

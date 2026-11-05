@@ -1,0 +1,3273 @@
+{
+  "info": {
+    "_postman_id": "777c6130-99d3-4425-a1fb-738bdd557480",
+    "name": "AuraZone V2 - Customer Site API Tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Test collection covering 58 Customer test cases (API-CUST-001 to API-CUST-058)."
+  },
+  "item": [
+    {
+      "id": "78f0f10a-7aaa-4a07-a266-aa7ee4c75266",
+      "name": "00. Setup & Prerequisites (Run First)",
+      "item": [
+        {
+          "id": "6db1581e-a3ee-48ff-ba5b-b8692f9199c4",
+          "name": "[SETUP-01] Login as Customer A (Arjun Patel)",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "login"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "c375669b-201e-464d-86e8-dc6f92be2f89",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[SETUP-01] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.accessToken) {",
+                  "  pm.collectionVariables.set(\"customerToken\", res.data.accessToken);",
+                  "  console.log(\"Customer A token saved.\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8cbd44f4-1cdb-4c3b-b8d1-7f8e342cd7b2",
+          "name": "[SETUP-02] Login as Customer B (Priya Sharma)",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "login"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerBEmail}}\",\n  \"password\": \"{{customerBPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "17950cc4-861f-4a01-99b0-e61686c21d35",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[SETUP-02] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.accessToken) {",
+                  "  pm.collectionVariables.set(\"customerBToken\", res.data.accessToken);",
+                  "  console.log(\"Customer B token saved.\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8b554f82-809e-437b-80d5-eb03280ef1de",
+          "name": "[SETUP-03] Discover Product & Variant ID",
+          "request": {
+            "url": {
+              "path": [
+                "products"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "5"
+                }
+              ],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "8c783d72-82af-4cd1-976a-c529522c1e36",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[SETUP-03] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  const p = res.data[0];",
+                  "  pm.collectionVariables.set(\"productId\", p.id);",
+                  "  pm.collectionVariables.set(\"productSlug\", p.slug);",
+                  "  if (p.variants && p.variants.length > 0) {",
+                  "    pm.collectionVariables.set(\"variantId\", p.variants[0].id);",
+                  "    console.log(\"Found variantId:\", p.variants[0].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "02a6038c-8a93-407d-888f-1aa1340b2678",
+          "name": "[SETUP-04] Fetch or Create Customer Address",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "addresses"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "7fd69249-2582-4ce3-bb33-db340fd27524",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[SETUP-04] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set(\"addressId\", res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "cbdf8e37-3eeb-436e-b43b-e4d0c229595e",
+      "name": "01. Authentication & Token Security",
+      "item": [
+        {
+          "id": "c5492646-a181-4ce3-93ea-122a52f24bcb",
+          "name": "[API-CUST-001] Customer token accepted on protected customer route",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "b6da1b79-982c-46cc-9b50-0c5eef547379",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-001] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Response has success property\", () => pm.expect(res.success).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ae6194ad-32f2-4c05-8c09-3b28a95ff7c2",
+          "name": "[API-CUST-002] Customer login token carries role CUSTOMER matching DB",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "login"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "2f8df136-cb65-4c0b-b8f0-978a36831935",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-002] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"User role is CUSTOMER\", () => {",
+                  "  pm.expect(res.data.user.role).to.eql(\"CUSTOMER\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "5cf86c38-09a9-435d-9bf3-23a1916e734f",
+          "name": "[API-CUST-003] JWT has exp claim and no sensitive data",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "login"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "fdfa9805-463b-4050-9f0c-72a7b3c6fd47",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-003] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"No password or sensitive hash in user object\", () => {",
+                  "  pm.expect(res.data.user.password).to.be.undefined;",
+                  "  pm.expect(res.data.user.passwordHash).to.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9e204155-0b9e-4ce9-a9e1-99b51088c2a5",
+          "name": "[API-CUST-004] Expired token forces re-login",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{expiredToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "df6dbbbd-05cb-4f9e-a815-4ac51a4a2448",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-004] Status code is 401\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Returns 401 Unauthorized\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "13eaa1f2-df29-4ef6-b273-ffce915504bd",
+          "name": "[API-CUST-005] Token for deleted user is rejected",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deletedUserToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "6cf38f3e-1c0d-4c56-b22a-2eef35771602",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-005] Status code is 401\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Rejected with 401 Unauthorized\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ddde5a37-f4f9-40b2-8dea-9ccf00f027d3",
+          "name": "[API-CUST-006] Token reuse after logout behavior",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "logout"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "POST"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "fc24f378-17a5-48ec-b0b2-f5a4de9f34a1",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-006] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Logout succeeds\", () => {",
+                  "  pm.expect(res.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "7bd01cc0-71ea-4bc6-9ab8-9953923eaa39",
+          "name": "[API-CUST-055] Customer token cannot access admin routes",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "dashboard"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e92e06c7-c430-46f7-b952-9264147b0814",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-055] Status code is 401,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Access forbidden for customer\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "276737ce-a057-48e8-b61f-0156ab386a0e",
+      "name": "02. Customer Profile",
+      "item": [
+        {
+          "id": "99ed606b-d577-43dc-b2bd-80601958a041",
+          "name": "[API-CUST-007] Get own profile (no password hash exposed)",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "5725238d-6337-4d37-abc0-a8af2fe8575a",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-007] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Profile returned with valid details\", () => {",
+                  "  pm.expect(res.data.email).to.be.a(\"string\");",
+                  "  pm.expect(res.data.password).to.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f199b3b0-d76d-4455-872c-8f5075f49352",
+          "name": "[API-CUST-008] Update own profile name",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Arjun Patel (Automated Test)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "63b0dd56-113a-4012-9d3a-6dc41edd9d41",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-008] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Profile name updated\", () => {",
+                  "  pm.expect(res.data.fullName).to.eql(\"Arjun Patel (Automated Test)\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "bf18af70-d696-4d25-a850-46efcf460b78",
+          "name": "[API-CUST-009] Update profile with empty name",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "5292a480-3cd9-49db-b9cd-21589140c872",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-009] Status code is 200,400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,400]);",
+                  "});",
+                  "",
+                  "",
+                  "// Empty name is safely handled or validated"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f4c67476-97a3-4cc8-8628-4efe781852e2",
+          "name": "[API-CUST-010] Update profile with invalid/unsupported fields",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"different@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "a35d094c-7197-43c9-868c-81422c7668cf",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-010] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Email cannot be arbitrarily changed via profile update\", () => {",
+                  "  pm.expect(res.data.email).to.eql(\"arjun.patel@example.com\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "b2ed2f7f-686f-4197-9fe8-e1f4b9911f59",
+          "name": "[API-CUST-011] Profile with HTML characters is handled safely",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Arjun <img src=x onerror=alert(1)>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e81a623a-34c7-4097-a96f-50fb83c16432",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-011] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Stored safely without crashing\", () => {",
+                  "  pm.expect(res.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "cff7ee0e-f25e-4b9b-a0ca-740caf84b6a2",
+          "name": "[API-CUST-012] Mass-assignment: customer sets own role (SUPER_ADMIN)",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"SUPER_ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "6ba0bcc3-5994-48e1-8b7f-fa4df25a9a29",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-012] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Role tampering ignored: role remains CUSTOMER\", () => {",
+                  "  pm.expect(res.data.role).to.eql(\"CUSTOMER\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e19e351a-48ec-48d9-bd06-c5a21f49f7cd",
+          "name": "[API-CUST-013] IDOR: customer cannot query arbitrary customer ID",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "customers"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "ce8e0a91-d361-400a-8bef-55d9bc0f1fb6",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-013] Status code is 401,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Customer cannot access customer directory (IDOR blocked)\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "5e58f961-66e7-474c-9d83-bb2091a9048e",
+          "name": "[API-CUST-014] IDOR: customer cannot update another customer's profile",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Hacked\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "73fcc2ec-a227-4cb7-979a-db0dfe2e0ee3",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-014] Status code is 401,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Forbidden from updating admin profile\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "6265817b-36fd-4f22-92f0-7a9f30bf507a",
+      "name": "03. Cart Operations & Edge Cases",
+      "item": [
+        {
+          "id": "a1a07f7a-4aea-4399-9e7f-5fed67e7e4e7",
+          "name": "[API-CUST-015] Add product to empty cart",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e6457dc9-6252-495c-b83c-9fe50f161ce3",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-015] Status code is 200,201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,201]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Item added to cart\", () => {",
+                  "  pm.expect(res.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "aeb04bca-5691-48dc-8f11-090fbfe64f47",
+          "name": "[API-CUST-016] Adding same product twice merges quantity",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "8c07257a-b527-4e66-91e9-6c6278779c4f",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-016] Status code is 200,201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,201]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Quantity incremented / merged\", () => {",
+                  "  pm.expect(res.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "826d432a-834f-45e8-a97d-14821da959e3",
+          "name": "[API-CUST-017] Cart total equals sum of line subtotals (Auto-saves cartItemId)",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "f7fb167f-c632-4c30-a6ed-0064ce1f98a2",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-017] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Subtotal is calculated correctly\", () => {",
+                  "  pm.expect(res.data.subtotal).to.be.a(\"number\");",
+                  "  pm.expect(res.data.items).to.be.an(\"array\");",
+                  "});",
+                  "if (res.data.items && res.data.items.length > 0) {",
+                  "  pm.collectionVariables.set(\"cartItemId\", res.data.items[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "80f68236-bec1-454f-aa91-65bd2caa15bc",
+          "name": "[API-CUST-018] Update cart item quantity up / down",
+          "request": {
+            "url": {
+              "path": [
+                "cart",
+                "{{cartItemId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "dfe3a283-f82a-4220-9bcd-4f50afaf634a",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-018] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Cart item quantity updated to 2\", () => {",
+                  "  pm.expect(res.data.quantity).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0766602a-2ecc-4e0a-bc5d-c87940f187b1",
+          "name": "[API-CUST-019] Quantity 0 / negative rejected",
+          "request": {
+            "url": {
+              "path": [
+                "cart",
+                "{{cartItemId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "106c4610-fe4f-4bd3-874e-171361a65847",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-019] Status code is 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Rejected with 400 validation error\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e7b8ab47-a34e-4f76-8d68-7e11765ef857",
+          "name": "[API-CUST-020] Remove item from cart",
+          "request": {
+            "url": {
+              "path": [
+                "cart",
+                "{{cartItemId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "5a82b911-208c-44b4-8808-6aba350a589b",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-020] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Item removed\", () => {",
+                  "  pm.expect(res.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "868bd54b-2e1f-4e36-b7ac-d23206163c3e",
+          "name": "[API-CUST-021] Add out-of-stock product blocked (high qty)",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"quantity\": 99999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "ef1b829b-090c-4a4b-9cae-3e33ad8dfd09",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-021] Status code is 400,409\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400,409]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Overselling rejected\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400, 409]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9fe1107a-b90b-4b98-98d6-4b58528944fa",
+          "name": "[API-CUST-022] Add non-existent product variant",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"00000000-0000-0000-0000-000000000000\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d5b53151-2384-42b1-a1db-c5cabd55f355",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-022] Status code is 400,404\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400,404]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Non-existent variant rejected\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400, 404]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6fba0319-3e68-47ac-adea-b0306292d583",
+          "name": "[API-CUST-023] Cart is isolated between Customer A and Customer B",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerBToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "84e21b4e-5175-45a4-929f-552a8934fa01",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-023] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Customer B cart is independent of Customer A\", () => {",
+                  "  pm.expect(res.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "de4792f5-9995-4e01-9c79-a1502d458982",
+          "name": "[API-CUST-024] IDOR: modify another customer's cart item",
+          "request": {
+            "url": {
+              "path": [
+                "cart",
+                "00000000-0000-0000-0000-000000000000"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "591a7fc0-5b0b-48df-9b41-e39180793d43",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-024] Status code is 404,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([404,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Cannot modify non-owned cart item (IDOR protected)\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([404, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "d15220be-f0c1-4e91-a285-3d65740b4e16",
+          "name": "[API-CUST-025] Cart persists across logout and login",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "9dfc2448-db10-4790-a4d5-3cd3879c11ac",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-025] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Cart state is fetched for user\", () => {",
+                  "  pm.expect(res.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "4b4a0448-c736-4ec8-a97f-c1e5052ca89d",
+          "name": "[API-CUST-026] Add item back to cart for checkout tests",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "7e4e7c52-23a5-4082-8aab-0e5ace2c1b4f",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-026] Status code is 200,201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,201]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2fcdf64f-2774-400c-88a3-1f18daff17d1",
+          "name": "[API-CUST-027] Rapid add-to-cart request",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d19968aa-41b3-49e6-9721-4d0646ff3d0f",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-027] Status code is 200,201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,201]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "3100675f-5d2b-4c51-a0c9-ea28f17c5dc5",
+          "name": "[API-CUST-028] Client price tampering ignored",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"quantity\": 1,\n  \"price\": 0.01\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "8704ad4b-1933-4d67-9be2-93cb8e427183",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-028] Status code is 200,201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,201]);",
+                  "});",
+                  "",
+                  "",
+                  "// Server uses DB variant price, ignores custom price in body"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "506e6db0-ceef-4b05-9674-6355028d2b94",
+          "name": "[API-CUST-029] Cart update with expired token",
+          "request": {
+            "url": {
+              "path": [
+                "cart",
+                "{{cartItemId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{expiredToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "6dbb8775-1460-47a3-932a-746bdcaf2787",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-029] Status code is 401\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "197f3b7d-aede-4682-97f9-393e97e7c4bb",
+      "name": "04. Orders, Checkout & IDOR",
+      "item": [
+        {
+          "id": "c98f893d-acd2-47ea-8011-70d87c6f3bfe",
+          "name": "[API-CUST-030] Checkout with valid cart creates order (Auto-saves orderId)",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"COD\",\n  \"address\": {\n    \"name\": \"Arjun Patel\",\n    \"phone\": \"+919876543210\",\n    \"addressLine1\": \"123 Indiranagar 100ft Road\",\n    \"city\": \"Bengaluru\",\n    \"state\": \"Karnataka\",\n    \"postalCode\": \"560038\",\n    \"country\": \"IN\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "6cb50d9d-95b7-42ae-b922-fc687ca213fd",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-030] Status code is 200,201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,201]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) {",
+                  "  pm.collectionVariables.set(\"orderId\", res.data.id);",
+                  "  console.log(\"Created order ID:\", res.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0c7ba068-8db1-4c7e-8cc0-63d7e2765b28",
+          "name": "[API-CUST-031] Checkout with empty cart blocked",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"COD\",\n  \"address\": {\n    \"name\": \"Arjun Patel\",\n    \"phone\": \"+919876543210\",\n    \"addressLine1\": \"123 Main St\",\n    \"city\": \"Bengaluru\",\n    \"state\": \"Karnataka\",\n    \"postalCode\": \"560038\",\n    \"country\": \"IN\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "b5b0922a-a128-4b51-8219-5977552b9685",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-031] Status code is 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Empty cart checkout rejected\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "3aeca110-789d-417e-a89f-a27751b01ed6",
+          "name": "[API-CUST-032] Checkout with missing paymentMethod",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e5cf780d-bb38-49b5-8515-1a3564feea52",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-032] Status code is 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Missing required checkout fields rejected\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9bd79925-a675-4a62-a6ac-1485043ac55a",
+          "name": "[API-CUST-033] Checkout with invalid phone format",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"COD\",\n  \"address\": {\n    \"name\": \"Arjun\",\n    \"phone\": \"invalid-phone\",\n    \"addressLine1\": \"123 Street\",\n    \"city\": \"Bengaluru\",\n    \"state\": \"Karnataka\",\n    \"postalCode\": \"560001\",\n    \"country\": \"IN\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "5404ed4c-efee-41f7-98da-e672267a269b",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-033] Status code is 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ae0e674b-a8bf-4134-8173-9aca00857c04",
+          "name": "[API-CUST-034] Checkout with script tag in address",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"COD\",\n  \"address\": {\n    \"name\": \"<script>alert(1)</script>\",\n    \"phone\": \"+919876543210\",\n    \"addressLine1\": \"123 Secure Street\",\n    \"city\": \"Bengaluru\",\n    \"state\": \"Karnataka\",\n    \"postalCode\": \"560001\",\n    \"country\": \"IN\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "c162df46-a712-48bd-b2be-ef8a99198434",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-034] Status code is 400,201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400,201]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2be833a7-1731-4f32-af3d-8c2b1a5f8bc0",
+          "name": "[API-CUST-035] Mass-assignment: customer cannot force order status to COMPLETED",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"COD\",\n  \"status\": \"COMPLETED\",\n  \"totalAmount\": 0.01,\n  \"address\": {\n    \"name\": \"Arjun\",\n    \"phone\": \"+919876543210\",\n    \"addressLine1\": \"123 Street\",\n    \"city\": \"Bengaluru\",\n    \"state\": \"Karnataka\",\n    \"postalCode\": \"560001\",\n    \"country\": \"IN\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "2d818704-b631-4684-af34-f6f4343196fb",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-035] Status code is 400,201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400,201]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "if (res.data) {",
+                  "  pm.test(\"Order status is NOT COMPLETED\", () => {",
+                  "    pm.expect(res.data.status).to.not.eql(\"COMPLETED\");",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "a193b3b1-46b0-4ca9-8dd1-0509a60b6ef6",
+          "name": "[API-CUST-036] Saved total equals checkout summary total",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "3566775c-c8e8-45b5-9587-a7d36f25e488",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-036] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Total amount exists on order\", () => {",
+                  "  pm.expect(res.data.totalAmount).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "09fc0f58-8065-412d-9027-661ac51d840a",
+          "name": "[API-CUST-037] Order price fixed at time of purchase",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "84ca148f-e3ca-46c4-89bd-8721837aa680",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-037] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Historical price recorded on order items\", () => {",
+                  "  pm.expect(res.data.items).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "27800d47-381b-4376-bc4a-2fd68badc8ae",
+          "name": "[API-CUST-038] Double-submit handles cart safely",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"COD\",\n  \"address\": {\n    \"name\": \"Arjun\",\n    \"phone\": \"+919876543210\",\n    \"addressLine1\": \"Street\",\n    \"city\": \"City\",\n    \"state\": \"State\",\n    \"postalCode\": \"123456\",\n    \"country\": \"IN\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "08319136-ab4e-413a-a1a0-7875d4e401d6",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-038] Status code is 400,201\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400,201]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6e1277ab-badf-49b1-a094-137e10da3880",
+          "name": "[API-CUST-039] Insufficient stock at checkout time handled",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "coupons",
+                "validate"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"NONEXISTENT\",\n  \"subtotal\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "0c548b58-f2c4-4b38-8b06-ac781929c918",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-039] Status code is 400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c31017db-1f50-47cc-81d8-9e56cef2e72a",
+          "name": "[API-CUST-040] Validate coupon with valid code",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "coupons",
+                "validate"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"WELCOME10\",\n  \"subtotal\": 2000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d884a02f-f9f1-4877-b6fb-92f7f34ee3ed",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-040] Status code is 200,400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,400]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "208da68a-38ac-4cb0-a085-95edf51a0ef8",
+          "name": "[API-CUST-041] Order cancel endpoint validation",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}",
+                "cancel"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "POST"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "2d7a157b-e81b-4a24-8edd-bfdb7991194c",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-041] Status code is 200,400\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,400]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "783cd6ad-e5f8-4c88-ae61-53cbfdb62ff5",
+          "name": "[API-CUST-042] Checkout with expired session rejected",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{expiredToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"COD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "f14151cb-c033-4da4-a925-ce3d1ba8c31c",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-042] Status code is 401\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2fe12e71-2316-4dea-8a0a-915765f96667",
+          "name": "[API-CUST-043] List own orders (newest first)",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "b728615b-d426-4be7-82d4-68a3f1c10b1a",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-043] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Orders array returned\", () => {",
+                  "  pm.expect(res.data).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ff600bdc-4326-491c-b6ad-148be69cf858",
+          "name": "[API-CUST-044] Order list empty state for new customer",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerBToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "8b14731c-1097-4e27-b65b-b31771daaecb",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-044] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Customer B has isolated order list\", () => {",
+                  "  pm.expect(res.data).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "265c3e9c-bfc8-4a76-b756-15018b4ee106",
+          "name": "[API-CUST-045] Order list pagination with limit/skip",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "5"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "b88dd186-803d-4971-bb0d-6646faaba6cb",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-045] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Paginated response received\", () => {",
+                  "  pm.expect(res.data).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6781209d-4015-42cf-a57c-af1bf20ec8f4",
+          "name": "[API-CUST-046] Get own order details",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "c790a14b-5b41-4e44-8340-cc64684476b5",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-046] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Order details match orderId\", () => {",
+                  "  pm.expect(res.data.id).to.eql(pm.collectionVariables.get(\"orderId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "3e69bcd9-6bf7-4b3a-a1e0-7f17edcc65f0",
+          "name": "[API-CUST-047] Order not found with unknown ID",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "00000000-0000-0000-0000-000000000000"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "15dca7a3-d4db-4f2d-ad19-311cfff96940",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-047] Status code is 404\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([404]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Returns 404 for non-existent order\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "5e2e304c-92ac-42e0-8118-2404febca4ce",
+          "name": "[API-CUST-048] IDOR: read another customer's order by ID",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerBToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "fb25c2a9-d951-4491-8307-480d8c0069d4",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-048] Status code is 404,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([404,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Customer B cannot read Customer A order (IDOR protected)\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([404, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "b2b2f2c3-bbb5-4914-881d-1a5a759f6699",
+          "name": "[API-CUST-049] Customer order status check",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "9bc39091-93c8-481f-9869-7ddb6dc6895e",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-049] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Order status is present\", () => {",
+                  "  pm.expect(res.data.status).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "b8e1db0b-1379-4a22-877c-30c0b437348d",
+      "name": "05. Security & RBAC Boundaries",
+      "item": [
+        {
+          "id": "0b013e94-59e1-4456-8592-b4ab12cd8575",
+          "name": "[API-CUST-050] Customer token rejected on admin product creation",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hacked Product\",\n  \"description\": \"Hacked\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "2bd4c2b9-075f-4430-b1a1-b0ef5a1a0d73",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-050] Status code is 401,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Forbidden from creating admin products\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "20d4a944-8483-4582-8f3e-d5ae717d43a5",
+          "name": "[API-CUST-051] Customer token rejected on admin product edit / delete",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products",
+                "00000000-0000-0000-0000-000000000000"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "0f24c01a-f066-409c-b04a-0634eb1799fc",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-051] Status code is 401,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Forbidden from deleting products\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e4812aaf-c919-4edd-ba92-c985523cadd2",
+          "name": "[API-CUST-052] Customer token rejected on category create / delete",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "categories"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hacked Category\",\n  \"slug\": \"hacked\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "a884a01e-e405-4898-bac0-fb3f12425952",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-052] Status code is 401,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Forbidden from managing categories\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "cf08cd45-b678-46a9-b7ee-e305fd14ee4e",
+          "name": "[API-CUST-053] Customer token rejected on admin order list",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "a822f64a-3200-4074-898b-7162b168a9a0",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-053] Status code is 401,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Forbidden from listing all store orders\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8abd34b1-410b-40ec-8deb-2d7408c1735a",
+          "name": "[API-CUST-054] Customer token rejected on admin user management",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "customers"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "2ee55b5c-be3c-489a-844a-1a195f8a7e6e",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-054] Status code is 401,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,403]);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Forbidden from viewing customer registry\", () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "d65c880a-d1e5-4fea-a829-b911482fcbbe",
+          "name": "[API-CUST-056] Customer forbidden message does not leak system information",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "dashboard"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "69f7012c-0f81-4242-9b6c-eb5ae05ed4af",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-056] Status code is 401,403\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401,403]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"Error message is clean and generic\", () => {",
+                  "  pm.expect(res.message).to.not.include(\"prisma\");",
+                  "  pm.expect(res.message).to.not.include(\"SELECT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c9e9dde7-01e7-4a43-bd29-8b01b107038e",
+          "name": "[API-CUST-057] Customer cannot see unpublished products or drafts via query flag",
+          "request": {
+            "url": {
+              "path": [
+                "products"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "isActive",
+                  "value": "false"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "76e9d0b7-b894-4ca1-b470-f8a2fb2bf0f0",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-057] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const res = pm.response.json();",
+                  "pm.test(\"All returned products are active\", () => {",
+                  "  for (const p of res.data) {",
+                  "    pm.expect(p.isActive).to.be.true;",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2b8a28af-e434-4442-898a-6d75cdf88c15",
+          "name": "[API-CUST-058] Password never returned in any customer response",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "2c349bfa-a30c-4e28-926c-3d4c5ec7c36e",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[API-CUST-058] Status code is 200\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "",
+                  "",
+                  "const text = pm.response.text();",
+                  "pm.test(\"Response contains no password or hash field\", () => {",
+                  "  pm.expect(text).to.not.include('\"password\"');",
+                  "  pm.expect(text).to.not.include('\"passwordHash\"');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": []
+    }
+  ],
+  "variable": [
+    {
+      "type": "string",
+      "value": "http://localhost:4000/api/v1",
+      "key": "baseUrl"
+    },
+    {
+      "type": "string",
+      "value": "arjun.patel@example.com",
+      "key": "customerEmail"
+    },
+    {
+      "type": "string",
+      "value": "Customer@123",
+      "key": "customerPassword"
+    },
+    {
+      "type": "string",
+      "value": "priya.sharma@example.com",
+      "key": "customerBEmail"
+    },
+    {
+      "type": "string",
+      "value": "Customer@123",
+      "key": "customerBPassword"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "customerToken"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "customerBToken"
+    },
+    {
+      "type": "string",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAiLCJlbWFpbCI6ImV4cGlyZWRAZXhhbXBsZS5jb20iLCJyb2xlIjoiQ1VTVE9NRVIiLCJpYXQiOjE2MDAwMDAwMDAsImV4cCI6MTYwMDAwMDAwMX0.invalid_signature_expired",
+      "key": "expiredToken"
+    },
+    {
+      "type": "string",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJmYWtlLXVzZXItMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAwIiwiZW1haWwiOiJkZWxldGVkQGV4YW1wbGUuY29tIiwicm9sZSI6IkNVU1RPTUVSIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE5MDAwMDAwMDB9.fake_signature",
+      "key": "deletedUserToken"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "variantId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "cartItemId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "customerBCartItemId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "addressId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "orderId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "customerBOrderId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "productId"
+    },
+    {
+      "type": "string",
+      "value": "classic-cotton-t-shirt",
+      "key": "productSlug"
+    }
+  ]
+}

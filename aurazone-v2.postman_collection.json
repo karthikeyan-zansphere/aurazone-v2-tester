@@ -1,0 +1,3673 @@
+{
+  "info": {
+    "_postman_id": "0601685b-9477-4924-a21c-ba8be03a2250",
+    "name": "AuraZone V2 API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Complete API testing collection for AuraZone V2 e-commerce platform."
+  },
+  "item": [
+    {
+      "id": "99a486ee-663c-4348-a756-f8c53cfdc136",
+      "name": "01. System & Health",
+      "item": [
+        {
+          "id": "5f936362-651d-45de-8960-21daafb1921f",
+          "name": "Server Health Check",
+          "request": {
+            "url": {
+              "protocol": "http",
+              "port": "4000",
+              "path": [
+                "health"
+              ],
+              "host": [
+                "localhost"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "6d5ee366-cbec-4ce6-b7e1-0a97eab21c2b",
+          "name": "Server Root Info",
+          "request": {
+            "url": {
+              "protocol": "http",
+              "port": "4000",
+              "path": [],
+              "host": [
+                "localhost"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "b9cd41ba-96d0-409e-88ec-5c802ae36b84",
+          "name": "API v1 Ping",
+          "request": {
+            "url": {
+              "path": [
+                "ping"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "cfa876ff-2706-409f-abc4-4d9fd5a281dc",
+      "name": "02. Authentication & Sessions",
+      "item": [
+        {
+          "id": "849a512f-3db9-4ea6-9947-8df75c10304c",
+          "name": "Login as Super Admin (Auto-saves adminToken)",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "login"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@aurazone.com\",\n  \"password\": \"Admin@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "fdcaab69-4fe7-498c-a160-52854f9f1470",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.accessToken) {",
+                  "  pm.collectionVariables.set('adminToken', res.data.accessToken);",
+                  "  console.log('Admin token saved');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e790125d-1faa-4340-b5ba-5379927aa5b6",
+          "name": "Login as Customer (Auto-saves customerToken)",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "login"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"arjun.patel@example.com\",\n  \"password\": \"Customer@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "c1313199-1434-431f-b4fd-1cbbbb8049d9",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.accessToken) {",
+                  "  pm.collectionVariables.set('customerToken', res.data.accessToken);",
+                  "  console.log('Customer token saved');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "bcdd4e9d-f567-4bbc-aff9-4ddd4c3a2f4a",
+          "name": "Create Guest Session (Auto-saves guestSessionId)",
+          "request": {
+            "url": {
+              "path": [
+                "sessions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "POST"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "624409d5-18cd-4d51-a645-06566d018130",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.sessionId) {",
+                  "  pm.collectionVariables.set('guestSessionId', res.data.sessionId);",
+                  "  console.log('Guest session saved:', res.data.sessionId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "588f5939-9af5-4aca-9361-2d9a6cd6a301",
+          "name": "Sign Up New User",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "signup"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer_1793602520921@example.com\",\n  \"password\": \"Customer@123\",\n  \"fullName\": \"Test Customer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "0a2c0004-cc02-4bf3-b465-9f5428535328",
+          "name": "Get Current User Profile (/me)",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "me"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "d0f1f0a8-a551-40f2-b5ec-ee53508d9407",
+          "name": "Refresh Access Token",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "refresh"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"<REFRESH_TOKEN>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "2e7a85b4-4a66-44a5-8c1e-7f393da064f9",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.accessToken) {",
+                  "  pm.collectionVariables.set('customerToken', res.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "5e3deddf-ea36-47cd-b065-40831f82d913",
+          "name": "Forgot Password Request",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "forgot-password"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"arjun.patel@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "abb93228-5a54-4a7f-ba2e-c724ef99410f",
+          "name": "Reset Password with Token",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "reset-password"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"sample-reset-token-from-console-or-email\",\n  \"password\": \"NewCustomerPassword@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "da60e919-b41d-49ef-814e-c3a52abf8879",
+          "name": "Logout",
+          "request": {
+            "url": {
+              "path": [
+                "auth",
+                "logout"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "POST"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "d86f29ad-f777-44a1-8ef3-7d0984a7b148",
+      "name": "03. Stores (Public)",
+      "item": [
+        {
+          "id": "9fa8739e-ce7a-49fa-a8fe-000c415b728b",
+          "name": "List Stores (Auto-saves storeSlug & storeId)",
+          "request": {
+            "url": {
+              "path": [
+                "stores"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "10"
+                }
+              ],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "b101699f-0ee4-406b-b013-5d7baca0eced",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set('storeId', res.data[0].id);",
+                  "  pm.collectionVariables.set('storeSlug', res.data[0].slug);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c61a5b3b-096f-4cd0-be84-786fe3b222ea",
+          "name": "Get Store by Slug",
+          "request": {
+            "url": {
+              "path": [
+                "stores",
+                "{{storeSlug}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "96fc614d-0f54-4aed-a8c3-8488c14411c1",
+      "name": "04. Categories (Public)",
+      "item": [
+        {
+          "id": "7dc255b5-25d0-4bea-810f-9e1f3d666ff4",
+          "name": "List Categories (Filter by store)",
+          "request": {
+            "url": {
+              "path": [
+                "categories"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "storeId",
+                  "value": "{{storeId}}"
+                },
+                {
+                  "key": "rootOnly",
+                  "value": "true"
+                }
+              ],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "44ddfe91-4ae1-4d1d-a211-aea179e074b9",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set('categoryId', res.data[0].id);",
+                  "  pm.collectionVariables.set('categorySlug', res.data[0].slug);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "a30769d0-3264-466c-869f-ec342fa61635",
+          "name": "Get Category by Store & Slug",
+          "request": {
+            "url": {
+              "path": [
+                "categories",
+                "{{storeSlug}}",
+                "{{categorySlug}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "da81e455-5279-42a7-aead-a6ac52542553",
+      "name": "05. Products & Reviews",
+      "item": [
+        {
+          "id": "959c45e0-5bff-4270-9c99-ce7ab25403de",
+          "name": "List Products (Search & Filter - Auto-saves productId & variantId)",
+          "request": {
+            "url": {
+              "path": [
+                "products"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "price_asc"
+                }
+              ],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e90d714d-d4ec-497f-b3a2-fc24216fd87a",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  const p = res.data[0];",
+                  "  pm.collectionVariables.set('productId', p.id);",
+                  "  pm.collectionVariables.set('productSlug', p.slug);",
+                  "  if (p.variants && p.variants.length > 0) {",
+                  "    pm.collectionVariables.set('variantId', p.variants[0].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "4bc12bfc-94e4-4eee-9998-b3a3ab1c6426",
+          "name": "Get Product by Slug",
+          "request": {
+            "url": {
+              "path": [
+                "products",
+                "{{productSlug}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "2b5ac26f-ec31-46ab-96f5-168a9745e5a0",
+          "name": "Get Product Reviews",
+          "request": {
+            "url": {
+              "path": [
+                "products",
+                "{{productSlug}}",
+                "reviews"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "3d46fdd8-9893-45c6-9b12-74ec3f2de4f5",
+          "name": "Add Product Review",
+          "request": {
+            "url": {
+              "path": [
+                "products",
+                "{{productSlug}}",
+                "reviews"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"body\": \"Fantastic quality! Fits perfectly and looks great.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "858544de-3063-4cd4-a43c-4b2b89128db7",
+      "name": "06. Storefront CMS (Public)",
+      "item": [
+        {
+          "id": "83573560-a50d-4a34-a6b1-eb6f0babac40",
+          "name": "Get Storefront Sections (Home page)",
+          "request": {
+            "url": {
+              "path": [
+                "storefront"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "home"
+                }
+              ],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "f0df1683-5410-4220-b17d-4ea3bcb5b611",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set('sectionId', res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "252f90f6-e799-40f0-aeb8-f429d3e492b7",
+          "name": "Get Single Storefront Section",
+          "request": {
+            "url": {
+              "path": [
+                "storefront",
+                "{{sectionId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "4346aea9-9efc-4804-a363-579da287f7ce",
+      "name": "07. Cart (Customer or Guest)",
+      "item": [
+        {
+          "id": "ec5d5d30-9900-46a4-a23f-3998a12487e7",
+          "name": "Get Active Cart (Auto-saves cartItemId)",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d85c73a6-6356-4fa3-a476-674503d28db5",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.items && res.data.items.length > 0) {",
+                  "  pm.collectionVariables.set('cartItemId', res.data.items[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "cf9b910f-dffd-4f2d-9132-44747ff1fa32",
+          "name": "Add Variant to Cart",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "796c70d3-8f74-4465-949d-e52e5438de28",
+          "name": "Update Cart Item Quantity",
+          "request": {
+            "url": {
+              "path": [
+                "cart",
+                "{{cartItemId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "65f29b5d-c35d-40fc-be5d-648ac85fd000",
+          "name": "Remove Item from Cart",
+          "request": {
+            "url": {
+              "path": [
+                "cart",
+                "{{cartItemId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "ceca1095-fb1d-4d1d-b9ab-4ff67627ae83",
+          "name": "Clear Entire Cart",
+          "request": {
+            "url": {
+              "path": [
+                "cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "1ca31f04-4e01-4b68-935d-c1993551fa1f",
+      "name": "08. Wishlist (Customer)",
+      "item": [
+        {
+          "id": "3e983537-7321-46d3-98ac-8a2facb694a9",
+          "name": "Get User Wishlist (Auto-saves wishlistItemId)",
+          "request": {
+            "url": {
+              "path": [
+                "wishlist"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "8b2bc186-6dbd-433d-9a1e-80a88701ebc4",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set('wishlistItemId', res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "b1028f8a-19de-4fb0-a1e3-ab89f7dea3a3",
+          "name": "Add Product to Wishlist",
+          "request": {
+            "url": {
+              "path": [
+                "wishlist"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "627bc260-74f6-46d0-851a-b3d10320b7b3",
+          "name": "Move Wishlist Item to Cart",
+          "request": {
+            "url": {
+              "path": [
+                "wishlist",
+                "{{wishlistItemId}}",
+                "move-to-cart"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "POST"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "f213f7f2-5918-4566-9c13-f3139a8ab344",
+          "name": "Remove Item from Wishlist",
+          "request": {
+            "url": {
+              "path": [
+                "wishlist",
+                "{{wishlistItemId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "e92595f1-1c3a-4242-9af1-3ce9c4d15210",
+      "name": "09. User Profile & Addresses",
+      "item": [
+        {
+          "id": "04c86310-3268-4c2d-966d-13bb47ff8d90",
+          "name": "Get Profile",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "8f1285f9-261e-4f5c-8fb6-1604a5d09b4d",
+          "name": "Update Profile",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Arjun Patel (Updated)\",\n  \"avatar\": \"https://images.unsplash.com/photo-1534528741775-53994a69daeb\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "7a56f455-66b7-4c7e-8592-b4e96c89149a",
+          "name": "List User Addresses (Auto-saves addressId)",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "addresses"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "f273fad2-24a4-4359-8c72-88e1a9036357",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set('addressId', res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "cdb78826-e298-4537-8c4e-8034af47372e",
+          "name": "Create New Address",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "addresses"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Home\",\n  \"phone\": \"+919876543210\",\n  \"addressLine1\": \"Flat 402, Lotus Residency\",\n  \"addressLine2\": \"100ft Road, Indiranagar\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"postalCode\": \"560038\",\n  \"country\": \"IN\",\n  \"isDefault\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "674163b1-e6b2-4bad-8f26-96e06388e67a",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) {",
+                  "  pm.collectionVariables.set('addressId', res.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e0ad525d-6ecc-4903-88fa-d03ffa95aa7a",
+          "name": "Update Address",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "addresses",
+                "{{addressId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Office / Work\",\n  \"phone\": \"+919876543210\",\n  \"addressLine1\": \"Tech Park, Building 3\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"postalCode\": \"560103\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "04bcfcb2-865b-4a1e-bc50-4649fd0c4da3",
+          "name": "Delete Address",
+          "request": {
+            "url": {
+              "path": [
+                "users",
+                "addresses",
+                "{{addressId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "baa28016-ebfb-47c7-9d7a-95bb8dc0d0b7",
+      "name": "10. Orders & Checkout",
+      "item": [
+        {
+          "id": "ee9480ea-5b3e-454b-9f87-be98d46adb5a",
+          "name": "Validate Coupon Code",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "coupons",
+                "validate"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"WELCOME10\",\n  \"subtotal\": 1999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "d40c2391-a7a2-4863-862d-c66555ce4bc5",
+          "name": "Create Order from Cart (Auto-saves orderId & trackingToken)",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"addressId\": \"{{addressId}}\",\n  \"paymentMethod\": \"COD\",\n  \"couponCode\": \"WELCOME10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "4a075768-236a-4026-a894-c007809e37e5",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) {",
+                  "  pm.collectionVariables.set('orderId', res.data.id);",
+                  "  pm.collectionVariables.set('trackingToken', res.data.trackingToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f8369a7c-4b56-43db-854f-6f6192dfab3d",
+          "name": "List User Orders",
+          "request": {
+            "url": {
+              "path": [
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "10"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "bcaf1c28-cfa7-456a-8a5f-cafb945b61b0",
+          "name": "Get Order by ID",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "c843bc2e-d6d0-406d-b533-e6b91f922efb",
+          "name": "Cancel Order",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}",
+                "cancel"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              }
+            ],
+            "method": "POST"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "838a7dda-28c0-4c67-97f4-1d8d99914610",
+          "name": "Fail Order Payment",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "{{orderId}}",
+                "fail-payment"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              }
+            ],
+            "method": "POST"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "caa3c382-73c2-44a7-b09e-debb4f4ba769",
+          "name": "Track Order by Lookup (Email & Order Number)",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "track",
+                "lookup"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "orderNumber",
+                  "value": "ORD-SAMPLE"
+                },
+                {
+                  "key": "email",
+                  "value": "arjun.patel@example.com"
+                }
+              ],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "2d91e40e-3091-45fe-8dd4-3a5e3bb321e2",
+          "name": "Track Order by Tracking Token",
+          "request": {
+            "url": {
+              "path": [
+                "orders",
+                "track",
+                "{{trackingToken}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "f53ce119-2f17-4d67-9d01-498aaa657c5d",
+      "name": "11. Payments (Razorpay)",
+      "item": [
+        {
+          "id": "967ad08d-52d4-458d-b293-ee71b021ddc8",
+          "name": "Create Razorpay Order",
+          "request": {
+            "url": {
+              "path": [
+                "payments",
+                "create"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "7e67a2f3-3a34-4369-a283-95104822775c",
+          "name": "Verify Payment Signature",
+          "request": {
+            "url": {
+              "path": [
+                "payments",
+                "verify"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}"
+              },
+              {
+                "key": "x-guest-session",
+                "value": "{{guestSessionId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpayOrderId\": \"order_sample_123456\",\n  \"razorpayPaymentId\": \"pay_sample_123456\",\n  \"razorpaySignature\": \"dummy_signature_hash\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "c86ec6a1-4fd3-4806-ad25-ac95772411d5",
+      "name": "12. Admin - Dashboard & Analytics",
+      "item": [
+        {
+          "id": "3a031bd0-5685-43a8-93af-437f8ec9094b",
+          "name": "Get Admin Dashboard Stats",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "dashboard"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "timeRange",
+                  "value": "30d"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "1d096ddb-c485-4f09-9624-b985c30b184d",
+          "name": "Get Analytics Overview",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "analytics"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "timeRange",
+                  "value": "30d"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "b324626a-0dab-4d21-a592-74908662a6f3",
+          "name": "List All Customers",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "customers"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "b50e7ce8-b849-44ca-bd2d-df5266cd7aa9",
+          "name": "List Audit Logs",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "audit-logs"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "8cdd7ff1-1efd-406d-a099-7d442023dec6",
+      "name": "13. Admin - Stores Management",
+      "item": [
+        {
+          "id": "164fb778-7103-40f0-834a-63f253f2aed8",
+          "name": "Admin: List Stores",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "a9d6d8b6-b821-45dd-98a8-a808cd67ff3b",
+          "name": "Admin: Get Store by ID",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores",
+                "{{storeId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "1ae52d79-d087-46e3-b18e-790917c80d67",
+          "name": "Admin: Create New Store",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"perfumes\",\n  \"name\": \"Aura Fragrances\",\n  \"description\": \"Exclusive perfumes and artisanal aromas.\",\n  \"accentColor\": \"#9333EA\",\n  \"isActive\": true,\n  \"sortOrder\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "b1de00b9-f331-4005-ae3f-afd6809501b8",
+          "name": "Admin: Update Store",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores",
+                "{{storeId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated description for store.\",\n  \"accentColor\": \"#2563EB\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "2e4f0300-4700-4853-b17f-811af97c670b",
+          "name": "Admin: Delete Store (Soft Delete)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores",
+                "{{storeId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "8288e2f0-2942-46d6-9723-11afae29dd78",
+          "name": "Admin: Restore Store",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "stores",
+                "{{storeId}}",
+                "restore"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "POST"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "efd94f4f-40d9-4aa5-babe-b9b526b0a50d",
+      "name": "14. Admin - Categories Management",
+      "item": [
+        {
+          "id": "207f7aa8-0f0d-49ff-86c6-5ed9eaaaa040",
+          "name": "Admin: List Categories",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "categories"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "storeId",
+                  "value": "{{storeId}}"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "67bf1806-597f-40f5-a032-9b43d939fc74",
+          "name": "Admin: Get Category by ID",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "categories",
+                "{{categoryId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "0cb52003-fd06-4fec-ba64-463bdc5d516d",
+          "name": "Admin: Create Category",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "categories"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"slug\": \"premium-hoodies\",\n  \"name\": \"Premium Hoodies\",\n  \"description\": \"Warm and stylish fleece hoodies\",\n  \"isActive\": true,\n  \"sortOrder\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "8043e079-26d4-4a1a-80bd-df721376ecff",
+          "name": "Admin: Update Category",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "categories",
+                "{{categoryId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Luxury Hoodies & Sweatshirts\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "75d4f8f7-c40e-4d07-abba-5c8fbfdc6e28",
+          "name": "Admin: Delete Category",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "categories",
+                "{{categoryId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "a72bfb52-2f50-4bca-a8ba-6019ff79bcbb",
+      "name": "15. Admin - Products Management",
+      "item": [
+        {
+          "id": "77282873-bc33-49e9-aeb0-3a56a757ad4d",
+          "name": "Admin: List All Products",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "2bd37e41-0b15-4a95-a04b-84fa8baae13d",
+          "name": "Admin: Get Product by ID",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products",
+                "{{productId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "e2d3e093-ccec-4cbe-b683-7bec5b460594",
+          "name": "Admin: Create Product with Variant",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"name\": \"Aura Premium Cotton Tee\",\n  \"brand\": \"Aura Essentials\",\n  \"description\": \"100% organic combed cotton t-shirt with ribbed neck.\",\n  \"gender\": \"UNISEX\",\n  \"hasVariants\": true,\n  \"isActive\": true,\n  \"variants\": [\n    {\n      \"sku\": \"TEE-BLK-M\",\n      \"price\": 899,\n      \"compareAtPrice\": 1299,\n      \"quantity\": 50,\n      \"isAvailable\": true,\n      \"attributes\": [\n        {\n          \"key\": \"Size\",\n          \"value\": \"M\"\n        },\n        {\n          \"key\": \"Color\",\n          \"value\": \"Black\"\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "744ec7a3-0382-44f7-a008-6e905d8bb9ee",
+          "name": "Admin: Update Product",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products",
+                "{{productId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isFeatured\": true,\n  \"tags\": [\n    \"bestseller\",\n    \"trending\",\n    \"summer\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "bfd8d6a5-4bee-4ae9-bc97-c4dbee59744f",
+          "name": "Admin: Delete Product",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products",
+                "{{productId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "9f0fcdc1-d87e-4799-977a-4f676f7e600c",
+          "name": "Admin: Add Image to Product Variant",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products",
+                "{{productId}}",
+                "variants",
+                "{{variantId}}",
+                "images"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600\",\n  \"alt\": \"Black Cotton T-Shirt front view\",\n  \"position\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "db6b84dd-a86c-4487-8375-217dc960691f",
+          "name": "Admin: Delete Product Image",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "products",
+                "{{productId}}",
+                "images",
+                "sample_image_id"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "6d1d93d7-ac14-4cdc-8aff-1b5ca05937ce",
+      "name": "16. Admin - Inventory & Stock",
+      "item": [
+        {
+          "id": "61a505b5-8b3a-4a29-ac55-259608f2285e",
+          "name": "Admin: List Inventory Status",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "inventory"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "lowStockOnly",
+                  "value": "false"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "2b70e258-8ad5-4bc7-8cec-cfc2d2b9c982",
+          "name": "Admin: Adjust Stock Level",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "inventory",
+                "{{variantId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 75,\n  \"lowStockThreshold\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "4f240b7a-74ba-4450-9417-86fc32761625",
+      "name": "17. Admin - Orders & Shipments",
+      "item": [
+        {
+          "id": "60428b1f-033d-4de3-9c24-1902af6fcce3",
+          "name": "Admin: List All Orders",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "orders"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "ba5d79d7-1d71-4f2d-8a1e-3b0a0a3d7bed",
+          "name": "Admin: Get Order Details",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "orders",
+                "{{orderId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "6b9e4724-11aa-45a4-974d-a1e97f47c791",
+          "name": "Admin: Update Order Status",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SHIPPED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "c6bc3966-3fdb-44a4-a561-b809a05edf93",
+          "name": "Admin: List Shipments (Auto-saves shipmentId)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "shipments"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "524eb14e-fe79-4cc3-9796-d399159e61a5",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set('shipmentId', res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "d5ac59f1-ec3a-4866-92f4-75e283a1a151",
+          "name": "Admin: Create Shipment for Order",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "shipments"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"courierName\": \"BlueDart Express\",\n  \"trackingNumber\": \"BD-987654321IN\",\n  \"trackingUrl\": \"https://track.example.com/BD-987654321IN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "e802655a-801d-44ad-a8ef-c521462e9c87",
+          "name": "Admin: Update Shipment Status",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "shipments",
+                "{{shipmentId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELIVERED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "6221e662-2141-4899-9235-e5892adb338a",
+      "name": "18. Admin - Coupons",
+      "item": [
+        {
+          "id": "97a1ccb4-620b-4eec-a27f-db83e01f8f6f",
+          "name": "Admin: List Coupons (Auto-saves couponId)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "coupons"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "86dbabef-b5ed-49d2-af96-3058de7a3a9c",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set('couponId', res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f67a9728-ad6f-42d3-814a-4ab1eb052e9d",
+          "name": "Admin: Create Coupon",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "coupons"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"MEGA745\",\n  \"description\": \"20% off site-wide discount\",\n  \"discountType\": \"PERCENTAGE\",\n  \"discountValue\": 20,\n  \"minOrderValue\": 999,\n  \"maxDiscount\": 400,\n  \"usageLimit\": 200,\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "9dfce030-c4d2-4420-b1a4-f41ae77f3125",
+          "name": "Admin: Update Coupon",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "coupons",
+                "{{couponId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "0e5b80c3-6b80-4380-b0a9-1cb4b9288cec",
+          "name": "Admin: Delete Coupon",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "coupons",
+                "{{couponId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "cb484987-7e50-46ed-8200-5ab000af7b5f",
+      "name": "19. Admin - Storefront CMS",
+      "item": [
+        {
+          "id": "8c1bc520-f6cf-43c9-8e32-5c1d6ae2ce31",
+          "name": "Admin: List Storefront Sections",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "storefront"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "4c9ecd61-3f0e-48b3-9e7b-3d0537ab94f9",
+          "name": "Admin: Create Storefront Section",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "storefront"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"page\": \"home\",\n  \"type\": \"HERO_BANNER\",\n  \"title\": \"New Festive Arrivals\",\n  \"subtitle\": \"Explore our latest curated catalogue.\",\n  \"content\": {\n    \"ctaText\": \"Shop Collection\",\n    \"ctaLink\": \"/stores/fashion\",\n    \"imageUrl\": \"https://images.unsplash.com/photo-1441984904996-e0b6ba687e04\"\n  },\n  \"sortOrder\": 1,\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "d9c47f6e-16fc-4e82-b5a6-18f6199b41e8",
+          "name": "Admin: Update Section",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "storefront",
+                "{{sectionId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Winter Season Special\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "42d17ab3-d21c-4847-97da-4eba910b0a95",
+          "name": "Admin: Reorder Sections",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "storefront",
+                "reorder"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order\": [\n    {\n      \"id\": \"{{sectionId}}\",\n      \"sortOrder\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "dead2e09-f2a9-43ad-85e2-7867ff501b48",
+          "name": "Admin: Duplicate Section",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "storefront",
+                "{{sectionId}}",
+                "duplicate"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "POST"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "c3c9ccfe-361a-4279-89d6-076bd204a415",
+          "name": "Admin: Delete Section",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "storefront",
+                "{{sectionId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "711f75a6-673a-437c-bd1e-671de394aff8",
+      "name": "20. Admin - Attribute Templates",
+      "item": [
+        {
+          "id": "a4d65121-33c4-4232-a2e5-a9b8da8e4612",
+          "name": "Admin: List Templates (Auto-saves templateId)",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "attribute-templates"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d9e64f01-c72c-4759-a0da-e8082d73e2af",
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) {",
+                  "  pm.collectionVariables.set('templateId', res.data[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6619cfc5-5d75-485d-8295-824508b36c30",
+          "name": "Admin: Get Template by ID",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "attribute-templates",
+                "{{templateId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "1c70ee5c-7e5b-4115-b546-127759387ce8",
+          "name": "Admin: Create Attribute Template",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "attribute-templates"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Shoe Size (UK)\",\n  \"key\": \"shoe_size_uk\",\n  \"fieldType\": \"SELECT\",\n  \"options\": [\n    \"6\",\n    \"7\",\n    \"8\",\n    \"9\",\n    \"10\",\n    \"11\"\n  ],\n  \"isRequired\": true,\n  \"isVariant\": true,\n  \"isFilterable\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "688c27a7-664e-48f9-8fd5-930b68ee6b01",
+          "name": "Admin: Update Template",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "attribute-templates",
+                "{{templateId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Shoe Size (UK / India)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "e9a21b56-1440-40b9-ba46-78a0ab693424",
+          "name": "Admin: Delete Template",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "attribute-templates",
+                "{{templateId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "a6a98f26-d676-4365-bd7f-7014b6da3f5e",
+      "name": "21. Admin - Profile & Security",
+      "item": [
+        {
+          "id": "063cbdd1-235a-4183-9255-4d26c35ecf74",
+          "name": "Admin: Get Profile",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "ce73f35d-c6c2-440a-bd82-f04a68ccb99f",
+          "name": "Admin: Update Profile",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"AuraZone Super Admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "07734d4d-77f9-4aac-96ff-32ded79878f0",
+          "name": "Admin: Update Password",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "profile",
+                "password"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Admin@123\",\n  \"newPassword\": \"AdminNewPassword@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "1d2810bb-e723-4975-9195-9cf3a08f7b80",
+          "name": "Admin: Get Notification Preferences",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "notification-preferences"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "901e4bc6-f608-48bb-b868-7e69ab07186e",
+          "name": "Admin: Update Notification Preferences",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "notification-preferences"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOnNewOrder\": true,\n  \"emailOnLowStock\": true,\n  \"browserNotifications\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "959988b2-5fc3-4fad-ac04-ec846f70ce7e",
+          "name": "Admin: List Active Login Sessions",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "sessions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": []
+        },
+        {
+          "id": "36b6d488-5dc1-4229-97de-d53f4005089c",
+          "name": "Admin: Revoke Session",
+          "request": {
+            "url": {
+              "path": [
+                "admin",
+                "sessions",
+                "sample_session_id"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "26cc67cc-0406-4a8b-9093-bcd2dc057488",
+      "name": "22. S3 Media Upload",
+      "item": [
+        {
+          "id": "1cee363d-fcc3-450f-9c39-99033755767f",
+          "name": "Get S3 Presigned Upload URL",
+          "request": {
+            "url": {
+              "path": [
+                "upload",
+                "presigned-url"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"product-hero.png\",\n  \"contentType\": \"image/png\",\n  \"size\": 1048576\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": []
+        }
+      ],
+      "event": []
+    }
+  ],
+  "variable": [
+    {
+      "type": "string",
+      "value": "http://localhost:4000/api/v1",
+      "key": "baseUrl"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "adminToken"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "customerToken"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "guestSessionId"
+    },
+    {
+      "type": "string",
+      "value": "fashion",
+      "key": "storeSlug"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "storeId"
+    },
+    {
+      "type": "string",
+      "value": "tshirts",
+      "key": "categorySlug"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "categoryId"
+    },
+    {
+      "type": "string",
+      "value": "classic-cotton-t-shirt",
+      "key": "productSlug"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "productId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "variantId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "cartItemId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "wishlistItemId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "addressId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "orderId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "trackingToken"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "shipmentId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "couponId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "sectionId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "templateId"
+    }
+  ]
+}
