@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { prisma, type User } from "@aurazone/database";
-import { generateTokens } from "../middleware/auth.js";
+import { generateTokens } from "../middleware/auth";
 
 const SALT_ROUNDS = 12;
 
@@ -68,16 +68,39 @@ export async function signupWithEmail(
   email: string,
   password: string,
   fullName?: string,
-  guestSessionId?: string
-): Promise<{ user: User; accessToken: string; refreshToken: string }> {
-  const existing = await prisma.user.findUnique({ where: { email } });
+  guestSessionId?: string,
+  deviceInfo?: string,
+  ipAddress?: string
+): Promise<{ user: User; accessToken: string; refreshToken: string; verificationToken: string }> {
+  const normalizedEmail = (email ?? "").toLowerCase().trim();
+  if (!normalizedEmail) {
+    throw Object.assign(new Error("Email is required"), { statusCode: 400 });
+  }
+
+  const existing = await prisma.user.findFirst({
+    where: {
+      email: { equals: normalizedEmail, mode: "insensitive" },
+    },
+  });
   if (existing) {
     throw Object.assign(new Error("Email already registered"), { statusCode: 409 });
   }
 
+  const rawVerificationToken = crypto.randomBytes(32).toString("hex");
+  const hashedVerificationToken = hashToken(rawVerificationToken);
+
   const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
   const user = await prisma.user.create({
-    data: { email, password: hashedPassword, fullName: fullName ?? null, role: "CUSTOMER" },
+    data: {
+      email: normalizedEmail,
+      password: hashedPassword,
+      fullName: fullName?.trim() || null,
+      role: "CUSTOMER",
+      isActive: true,
+      isGuest: false,
+      isEmailVerified: null,
+      emailVerificationToken: hashedVerificationToken,
+    },
   });
 
   await prisma.cart.create({ data: { userId: user.id } });
@@ -92,21 +115,32 @@ export async function signupWithEmail(
     data: {
       userId: user.id,
       refreshTokenHash: hashToken(tokens.refreshToken),
-      deviceInfo: "web",
-      ipAddress: "0.0.0.0",
+      deviceInfo: deviceInfo ?? "web",
+      ipAddress: ipAddress ?? "0.0.0.0",
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     },
   });
 
-  return { user, ...tokens };
+  return { user, ...tokens, verificationToken: rawVerificationToken };
 }
 
 export async function loginWithEmail(
   email: string,
   password: string,
-  guestSessionId?: string
+  guestSessionId?: string,
+  deviceInfo?: string,
+  ipAddress?: string
 ): Promise<{ user: User; accessToken: string; refreshToken: string }> {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const normalizedEmail = (email ?? "").toLowerCase().trim();
+  if (!normalizedEmail) {
+    throw Object.assign(new Error("Invalid email or password"), { statusCode: 401 });
+  }
+
+  const user = await prisma.user.findFirst({
+    where: {
+      email: { equals: normalizedEmail, mode: "insensitive" },
+    },
+  });
   if (!user || !user.password) {
     throw Object.assign(new Error("Invalid email or password"), { statusCode: 401 });
   }
@@ -115,6 +149,20 @@ export async function loginWithEmail(
   if (!valid) {
     throw Object.assign(new Error("Invalid email or password"), { statusCode: 401 });
   }
+
+  // Deactivated or Suspended Users cannot log in or obtain JWT tokens
+  if (!user.isActive || user.email?.startsWith("deleted_")) {
+    throw Object.assign(
+      new Error("Account suspended. Please contact support."),
+      { statusCode: 403 }
+    );
+  }
+
+  // Update last login timestamp
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() },
+  });
 
   await mergeGuestCart(user.id, guestSessionId);
   await mergeGuestOrders(user.id, guestSessionId);
@@ -125,8 +173,8 @@ export async function loginWithEmail(
     data: {
       userId: user.id,
       refreshTokenHash: hashToken(tokens.refreshToken),
-      deviceInfo: "web",
-      ipAddress: "0.0.0.0",
+      deviceInfo: deviceInfo ?? "web",
+      ipAddress: ipAddress ?? "0.0.0.0",
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     },
   });
@@ -134,12 +182,52 @@ export async function loginWithEmail(
   return { user, ...tokens };
 }
 
+export async function verifyEmail(token: string): Promise<User> {
+  if (!token || typeof token !== "string") {
+    throw Object.assign(new Error("Invalid or expired verification token"), { statusCode: 400 });
+  }
+
+  const hashedToken = hashToken(token.trim());
+  const user = await prisma.user.findFirst({
+    where: { emailVerificationToken: hashedToken },
+  });
+
+  if (!user) {
+    throw Object.assign(new Error("Invalid or expired verification token"), { statusCode: 400 });
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      isEmailVerified: new Date(),
+      isActive: true,
+      emailVerificationToken: null,
+    },
+  });
+
+  return updatedUser;
+}
+
+export async function createEmailVerificationToken(userId: string): Promise<string> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw Object.assign(new Error("User not found"), { statusCode: 404 });
+  if (user.isEmailVerified) throw Object.assign(new Error("Email already verified"), { statusCode: 400 });
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  await prisma.user.update({
+    where: { id: userId },
+    data: { emailVerificationToken: hashToken(rawToken) },
+  });
+
+  return rawToken;
+}
+
 export async function getCurrentUser(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
       id: true, email: true, phone: true, fullName: true,
-      avatar: true, role: true, createdAt: true,
+      avatar: true, role: true, isEmailVerified: true, createdAt: true,
     },
   });
   if (!user) throw Object.assign(new Error("User not found"), { statusCode: 404 });
@@ -147,7 +235,11 @@ export async function getCurrentUser(userId: string) {
 }
 
 export async function refreshAccessToken(refreshToken: string) {
-  const hash = hashToken(refreshToken);
+  if (!refreshToken || typeof refreshToken !== "string") {
+    throw Object.assign(new Error("Invalid or expired refresh token"), { statusCode: 401 });
+  }
+
+  const hash = hashToken(refreshToken.trim());
   const session = await prisma.userSession.findFirst({
     where: { refreshTokenHash: hash, expiresAt: { gt: new Date() } },
   });
@@ -157,7 +249,12 @@ export async function refreshAccessToken(refreshToken: string) {
   }
 
   const user = await prisma.user.findUnique({ where: { id: session.userId } });
-  if (!user) throw Object.assign(new Error("User not found"), { statusCode: 401 });
+  if (!user || !user.isActive || user.email?.startsWith("deleted_")) {
+    throw Object.assign(
+      new Error("Account is deactivated or suspended"),
+      { statusCode: 401 }
+    );
+  }
 
   const tokens = generateTokens({ userId: user.id, email: user.email!, role: user.role });
 
@@ -173,13 +270,20 @@ export async function refreshAccessToken(refreshToken: string) {
 }
 
 export async function logout(refreshToken: string): Promise<void> {
-  const hash = hashToken(refreshToken);
+  if (!refreshToken) return;
+  const hash = hashToken(refreshToken.trim());
   await prisma.userSession.deleteMany({ where: { refreshTokenHash: hash } });
 }
 
 export async function createPasswordResetToken(email: string): Promise<string> {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const normalizedEmail = (email ?? "").toLowerCase().trim();
+  if (!normalizedEmail) return "";
+
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+  });
   if (!user) return "";
+
   const token = crypto.randomBytes(32).toString("hex");
   await prisma.user.update({
     where: { id: user.id },
@@ -192,7 +296,11 @@ export async function createPasswordResetToken(email: string): Promise<string> {
 }
 
 export async function resetPassword(token: string, newPassword: string): Promise<void> {
-  const hashedToken = hashToken(token);
+  if (!token || typeof token !== "string") {
+    throw Object.assign(new Error("Invalid or expired reset token"), { statusCode: 400 });
+  }
+
+  const hashedToken = hashToken(token.trim());
   const user = await prisma.user.findFirst({
     where: { passwordResetToken: hashedToken, passwordResetExpires: { gt: new Date() } },
   });

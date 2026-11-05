@@ -1,44 +1,120 @@
 import { prisma, type Product, type Prisma } from "@aurazone/database";
 import { slugify, buildSku } from "@aurazone/utils";
+import crypto from "crypto";
+import type { Redis } from "ioredis";
 import { logAction } from "./auditLog.service.js";
 
 export async function listProducts(opts?: {
   storeId?: string;
   storeIds?: string[];
   categoryId?: string;
+  brand?: string | string[];
   search?: string;
   minPrice?: number;
   maxPrice?: number;
+  inStock?: boolean;
   isActive?: boolean;
   includeDeleted?: boolean;
+  couponCode?: string;
   sortBy?: string;
   skip?: number;
   take?: number;
+  redis?: Redis | null;
 }): Promise<{ products: Product[]; total: number }> {
+  const cacheKey = opts?.redis
+    ? `products:list:${crypto
+        .createHash("md5")
+        .update(
+          JSON.stringify({
+            storeId: opts.storeId,
+            storeIds: opts.storeIds,
+            categoryId: opts.categoryId,
+            brand: opts.brand,
+            search: opts.search,
+            minPrice: opts.minPrice,
+            maxPrice: opts.maxPrice,
+            inStock: opts.inStock,
+            isActive: opts.isActive,
+            includeDeleted: opts.includeDeleted,
+            couponCode: opts.couponCode,
+            sortBy: opts.sortBy,
+            skip: opts.skip,
+            take: opts.take,
+          })
+        )
+        .digest("hex")}`
+    : null;
+
+  if (cacheKey && opts?.redis) {
+    try {
+      const cached = await opts.redis.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } catch {
+      // Fallback to database
+    }
+  }
+
   const where: Prisma.ProductWhereInput = {};
 
   // Exclude soft-deleted by default
   if (!opts?.includeDeleted) where.deletedAt = null;
 
+  if (opts?.couponCode) {
+    const coupon = await prisma.coupon.findUnique({
+      where: { code: opts.couponCode.toUpperCase() },
+      include: { products: { select: { productId: true } } },
+    });
+    if (coupon) {
+      if (coupon.isProductSpecific) {
+        where.id = { in: coupon.products.map((p) => p.productId) };
+      } else if (coupon.storeId) {
+        where.storeId = coupon.storeId;
+      }
+    }
+  }
+
   if (opts?.storeId) where.storeId = opts.storeId;
   else if (opts?.storeIds) where.storeId = { in: opts.storeIds };
   if (opts?.categoryId) where.categoryId = opts.categoryId;
   if (opts?.isActive !== undefined) where.isActive = opts.isActive;
-  if (opts?.minPrice !== undefined || opts?.maxPrice !== undefined) {
-    where.variants = {
-      some: {
-        isAvailable: true,
-        deletedAt: null,
-        ...(opts?.minPrice !== undefined && { price: { gte: opts.minPrice } }),
-        ...(opts?.maxPrice !== undefined && { price: { lte: opts.maxPrice } }),
-      },
-    };
+
+  if (opts?.brand) {
+    const brands = Array.isArray(opts.brand)
+      ? opts.brand
+      : opts.brand.split(",").map((b) => b.trim()).filter(Boolean);
+    if (brands.length > 0) {
+      where.brand = { in: brands, mode: "insensitive" };
+    }
   }
+
+  const variantFilter: Prisma.ProductVariantListRelationFilter["some"] = {
+    isAvailable: true,
+    deletedAt: null,
+  };
+
+  if (opts?.minPrice !== undefined) {
+    variantFilter.price = { ...(variantFilter.price as object || {}), gte: opts.minPrice };
+  }
+  if (opts?.maxPrice !== undefined) {
+    variantFilter.price = { ...(variantFilter.price as object || {}), lte: opts.maxPrice };
+  }
+  if (opts?.inStock) {
+    variantFilter.inventory = { quantity: { gt: 0 } };
+  }
+
+  if (opts?.minPrice !== undefined || opts?.maxPrice !== undefined || opts?.inStock) {
+    where.variants = { some: variantFilter };
+  }
+
   if (opts?.search) {
     where.OR = [
       { name: { contains: opts.search, mode: "insensitive" } },
       { slug: { contains: opts.search, mode: "insensitive" } },
+      { brand: { contains: opts.search, mode: "insensitive" } },
       { description: { contains: opts.search, mode: "insensitive" } },
+      { tags: { has: opts.search } },
     ];
   }
 
@@ -48,6 +124,49 @@ export async function listProducts(opts?: {
     case "name_desc": orderBy = { name: "desc" }; break;
     case "newest": orderBy = { createdAt: "desc" }; break;
     case "oldest": orderBy = { createdAt: "asc" }; break;
+  }
+
+  // Handle price sorting across product variants
+  if (opts?.sortBy === "price_asc" || opts?.sortBy === "price_desc") {
+    const [allMatching, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        include: {
+          store: { select: { id: true, name: true, slug: true } },
+          category: { select: { id: true, name: true, slug: true } },
+          variants: {
+            where: { deletedAt: null },
+            orderBy: { price: "asc" },
+            include: {
+              attributes: true,
+              images: { orderBy: { position: "asc" } },
+              inventory: true,
+            },
+          },
+          _count: { select: { variants: true } },
+        },
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    const isAsc = opts.sortBy === "price_asc";
+    const sorted = allMatching.sort((a, b) => {
+      const priceA = Number(a.variants[0]?.price ?? 0);
+      const priceB = Number(b.variants[0]?.price ?? 0);
+      return isAsc ? priceA - priceB : priceB - priceA;
+    });
+
+    const skip = opts?.skip ?? 0;
+    const take = opts?.take ?? 24;
+    const result = { products: sorted.slice(skip, skip + take), total };
+    if (cacheKey && opts?.redis) {
+      try {
+        await opts.redis.set(cacheKey, JSON.stringify(result), "EX", 120); // 2 min TTL
+      } catch {
+        // Non-blocking
+      }
+    }
+    return result;
   }
 
   const [products, total] = await Promise.all([
@@ -73,10 +192,31 @@ export async function listProducts(opts?: {
     prisma.product.count({ where }),
   ]);
 
-  return { products, total };
+  const result = { products, total };
+  if (cacheKey && opts?.redis) {
+    try {
+      await opts.redis.set(cacheKey, JSON.stringify(result), "EX", 120); // 2 min TTL
+    } catch {
+      // Non-blocking
+    }
+  }
+
+  return result;
 }
 
-export async function getProductBySlug(slug: string) {
+export async function getProductBySlug(slug: string, redis?: Redis | null) {
+  const cacheKey = `product:slug:${slug}`;
+  if (redis) {
+    try {
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } catch {
+      // Fallback to database
+    }
+  }
+
   const product = await prisma.product.findUnique({
     where: { slug },
     include: {
@@ -94,10 +234,77 @@ export async function getProductBySlug(slug: string) {
     },
   });
   if (!product || product.deletedAt) throw Object.assign(new Error("Product not found"), { statusCode: 404 });
-  return product;
+
+  const now = new Date();
+  let applicableCoupons: any[] = [];
+  try {
+    applicableCoupons = await prisma.coupon.findMany({
+      where: {
+        isActive: true,
+        OR: [{ startDate: null }, { startDate: { lte: now } }],
+        AND: [
+          { OR: [{ endDate: null }, { endDate: { gte: now } }] },
+          {
+            OR: [
+              {
+                isProductSpecific: true,
+                products: { some: { productId: product.id } },
+              },
+              {
+                isProductSpecific: false,
+                OR: [{ storeId: null }, { storeId: product.storeId }],
+              },
+            ],
+          },
+        ],
+      },
+      select: {
+        id: true,
+        code: true,
+        description: true,
+        discountType: true,
+        discountValue: true,
+        minOrderValue: true,
+        maxDiscount: true,
+        endDate: true,
+        isProductSpecific: true,
+        bannerText: true,
+      },
+      orderBy: { discountValue: "desc" },
+    });
+  } catch (couponErr) {
+    console.warn("[ProductService] Non-critical error fetching applicable coupons:", couponErr);
+  }
+
+  const result = {
+    ...product,
+    applicableCoupons,
+  };
+
+  if (redis) {
+    try {
+      await redis.set(cacheKey, JSON.stringify(result), "EX", 300); // 5 min TTL
+    } catch {
+      // Non-blocking
+    }
+  }
+
+  return result;
 }
 
-export async function getProductById(id: string) {
+export async function getProductById(id: string, redis?: Redis | null) {
+  const cacheKey = `product:id:${id}`;
+  if (redis) {
+    try {
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
   const product = await prisma.product.findUnique({
     where: { id },
     include: {
@@ -116,7 +323,109 @@ export async function getProductById(id: string) {
     },
   });
   if (!product) throw Object.assign(new Error("Product not found"), { statusCode: 404 });
+
+  if (redis) {
+    try {
+      await redis.set(cacheKey, JSON.stringify(product), "EX", 300); // 5 min TTL
+    } catch {
+      // Non-blocking
+    }
+  }
+
   return product;
+}
+
+export async function invalidateProductCache(
+  product: { id?: string; slug?: string; storeId?: string },
+  redis?: Redis | null
+): Promise<void> {
+  if (!redis) return;
+  try {
+    const keysToDelete: string[] = [];
+    if (product.id) keysToDelete.push(`product:id:${product.id}`);
+    if (product.slug) keysToDelete.push(`product:slug:${product.slug}`);
+
+    // Invalidate list queries via bounded SCAN (max 2 iterations to conserve Upstash command quotas)
+    let cursor = "0";
+    let iterations = 0;
+    do {
+      const [nextCursor, keys] = await redis.scan(cursor, "MATCH", "products:list:*", "COUNT", 100);
+      cursor = nextCursor;
+      if (keys && keys.length > 0) {
+        keysToDelete.push(...keys);
+      }
+      iterations++;
+    } while (cursor !== "0" && iterations < 2);
+
+    // Also clear search query cache (bounded SCAN)
+    cursor = "0";
+    iterations = 0;
+    do {
+      const [nextCursor, keys] = await redis.scan(cursor, "MATCH", "cache:search:*", "COUNT", 100);
+      cursor = nextCursor;
+      if (keys && keys.length > 0) {
+        keysToDelete.push(...keys);
+      }
+      iterations++;
+    } while (cursor !== "0" && iterations < 2);
+
+    if (keysToDelete.length > 0) {
+      await redis.del(...keysToDelete);
+    }
+  } catch (err) {
+    console.warn("[ProductCache] Invalidation non-critical warning:", err);
+  }
+}
+
+/**
+ * Resolves a variant SKU:
+ * - If provided (non-empty), trims it and verifies uniqueness against other variants.
+ * - If omitted, empty string, or whitespace, auto-generates a guaranteed unique SKU
+ *   using store slug, product slug, variant attributes, and index/collision counter.
+ */
+async function resolveVariantSku(
+  providedSku: string | undefined | null,
+  storeSlug: string | undefined,
+  productSlug: string,
+  variantIndex: number,
+  attributes?: Array<{ key: string; value: string }>,
+  currentVariantId?: string
+): Promise<string> {
+  const trimmed = providedSku?.trim();
+  if (trimmed) {
+    const existing = await prisma.productVariant.findFirst({
+      where: {
+        sku: { equals: trimmed, mode: "insensitive" },
+        ...(currentVariantId ? { id: { not: currentVariantId } } : {}),
+      },
+    });
+    if (existing) {
+      throw Object.assign(new Error(`SKU "${trimmed}" is already in use by another product variant`), { statusCode: 409 });
+    }
+    return trimmed.toUpperCase();
+  }
+
+  // Auto-generate SKU
+  const attrParts = (attributes ?? [])
+    .map((a: any) => a.value)
+    .filter(Boolean);
+  const baseSku = buildSku(storeSlug, productSlug, ...attrParts, String(variantIndex + 1));
+  let candidate = baseSku || `SKU-${Date.now()}-${variantIndex + 1}`;
+  let counter = 1;
+
+  while (
+    await prisma.productVariant.findFirst({
+      where: {
+        sku: candidate,
+        ...(currentVariantId ? { id: { not: currentVariantId } } : {}),
+      },
+    })
+  ) {
+    candidate = `${baseSku}-${counter}`;
+    counter++;
+  }
+
+  return candidate;
 }
 
 export async function createProduct(
@@ -124,26 +433,29 @@ export async function createProduct(
     storeId: string;
     categoryId: string;
     name: string;
-    slug?: string;
-    brand?: string;
-    modelNumber?: string;
+    slug?: string | null;
+    brand?: string | null;
+    modelNumber?: string | null;
     gender?: any;
-    description?: string;
-    shortDescription?: string;
+    description?: string | null;
+    shortDescription?: string | null;
     tags?: string[];
     hasVariants?: boolean;
     isActive?: boolean;
     isFeatured?: boolean;
     variants: Array<{
-      sku?: string;
+      id?: string;
+      sku?: string | null;
       price: number;
-      compareAtPrice?: number;
+      compareAtPrice?: number | null;
+      isAvailable?: boolean;
       attributes?: Array<{ key: string; value: string }>;
       quantity?: number;
       images?: any[];
     }>;
   },
-  adminId?: string
+  adminId?: string,
+  redis?: Redis | null
 ): Promise<Product> {
   const [store, category] = await Promise.all([
     prisma.store.findUnique({ where: { id: data.storeId } }),
@@ -164,9 +476,36 @@ export async function createProduct(
     throw Object.assign(new Error("Product name already exists in this store"), { statusCode: 409 });
   }
 
-  const slug = data.slug ?? slugify(data.name);
+  const slug = data.slug?.trim() ? data.slug.trim() : slugify(data.name);
   const existing = await prisma.product.findUnique({ where: { slug } });
   if (existing) throw Object.assign(new Error("Product slug already taken"), { statusCode: 409 });
+
+  const resolvedVariants = [];
+  for (let i = 0; i < data.variants.length; i++) {
+    const v = data.variants[i];
+    const sku = await resolveVariantSku(
+      v.sku,
+      store.slug,
+      slug,
+      i,
+      v.attributes
+    );
+    resolvedVariants.push({
+      sku,
+      price: v.price,
+      compareAtPrice: v.compareAtPrice ?? null,
+      isAvailable: v.isAvailable ?? true,
+      attributes: v.attributes && v.attributes.length > 0
+        ? { create: v.attributes.map((a: any) => ({ key: a.key, value: a.value })) }
+        : undefined,
+      inventory: {
+        create: { quantity: v.quantity ?? 0 }
+      },
+      images: v.images && v.images.length > 0
+        ? { create: v.images.map((img: any, idx: number) => ({ url: img.url ?? img, position: idx, altText: data.name })) }
+        : undefined
+    });
+  }
 
   const product = await prisma.product.create({
     data: {
@@ -184,21 +523,7 @@ export async function createProduct(
       isActive: data.isActive ?? true,
       isFeatured: data.isFeatured ?? false,
       variants: {
-        create: data.variants.map((v: any, i) => ({
-          sku: v.sku ?? buildSku(store.slug, slug, String(i)),
-          price: v.price,
-          compareAtPrice: v.compareAtPrice ?? null,
-          isAvailable: true,
-          attributes: v.attributes
-            ? { create: v.attributes.map((a: any) => ({ key: a.key, value: a.value })) }
-            : undefined,
-          inventory: {
-            create: { quantity: v.quantity ?? 0 }
-          },
-          images: v.images && v.images.length > 0
-            ? { create: v.images.map((img: any, idx: number) => ({ url: img.url ?? img, position: idx, altText: data.name })) }
-            : undefined
-        })),
+        create: resolvedVariants,
       },
     },
     include: { variants: { include: { attributes: true } } },
@@ -214,6 +539,8 @@ export async function createProduct(
     });
   }
 
+  await invalidateProductCache({ id: product.id, slug: product.slug, storeId: product.storeId }, redis);
+
   return product;
 }
 
@@ -228,7 +555,8 @@ export async function updateProduct(
     tags: string[];
     variants?: any[];
   }>,
-  adminId?: string
+  adminId?: string,
+  redis?: Redis | null
 ): Promise<Product> {
   const product = await prisma.product.findUnique({ where: { id } });
   if (!product) throw Object.assign(new Error("Product not found"), { statusCode: 404 });
@@ -326,10 +654,12 @@ export async function updateProduct(
           }
         }
       } else {
+        const store = product.storeId ? await prisma.store.findUnique({ where: { id: product.storeId } }) : null;
+        const sku = await resolveVariantSku(v.sku, store?.slug, updated.slug, i, v.attributes);
         await prisma.productVariant.create({
           data: {
             productId: id,
-            sku: v.sku ?? `${updated.slug}-${i}-${Date.now()}`,
+            sku,
             price: v.price,
             compareAtPrice: v.compareAtPrice ?? null,
             isAvailable: v.isAvailable ?? true,
@@ -359,10 +689,15 @@ export async function updateProduct(
     });
   }
 
+  await invalidateProductCache({ id: updated.id, slug: updated.slug, storeId: updated.storeId }, redis);
+  if (product.slug !== updated.slug) {
+    await invalidateProductCache({ slug: product.slug }, redis);
+  }
+
   return updated;
 }
 
-export async function deleteProduct(id: string, adminId?: string): Promise<void> {
+export async function deleteProduct(id: string, adminId?: string, redis?: Redis | null): Promise<void> {
   const product = await prisma.product.findUnique({
     where: { id },
     include: {
@@ -371,10 +706,61 @@ export async function deleteProduct(id: string, adminId?: string): Promise<void>
   });
   if (!product) throw Object.assign(new Error("Product not found"), { statusCode: 404 });
 
-  // Soft delete — mark as deleted
-  await prisma.product.update({
-    where: { id },
-    data: { deletedAt: new Date(), deletedBy: adminId ?? null, isActive: false },
+  const now = new Date();
+
+  // Atomically soft-delete product, variants, release reservations, and purge from active carts
+  await prisma.$transaction(async (tx) => {
+    // 1. Soft delete product
+    await tx.product.update({
+      where: { id },
+      data: { deletedAt: now, deletedBy: adminId ?? null, isActive: false },
+    });
+
+    // 2. Soft delete and disable all product variants
+    await tx.productVariant.updateMany({
+      where: { productId: id },
+      data: { deletedAt: now, deletedBy: adminId ?? null, isAvailable: false },
+    });
+
+    // 3. Find active cart items for this product
+    const activeCartItems = await tx.cartItem.findMany({
+      where: {
+        productId: id,
+        cart: { status: "ACTIVE" },
+      },
+      select: { id: true, variantId: true, quantity: true },
+    });
+
+    // 4. Release inventory reservations for active cart items
+    for (const ci of activeCartItems) {
+      const res = await tx.inventoryReservation.findUnique({ where: { cartItemId: ci.id } });
+      if (res && res.status === "ACTIVE") {
+        await tx.$queryRaw`
+          UPDATE "Inventory"
+          SET reserved = GREATEST(reserved - ${res.quantity}, 0)
+          WHERE variant_id = ${ci.variantId}
+        `;
+        await tx.inventoryReservation.update({
+          where: { id: res.id },
+          data: { status: "RELEASED", quantity: 0 },
+        });
+      }
+    }
+
+    // 5. Remove deleted product items from active carts so they don't linger
+    if (activeCartItems.length > 0) {
+      await tx.cartItem.deleteMany({
+        where: {
+          productId: id,
+          cart: { status: "ACTIVE" },
+        },
+      });
+    }
+
+    // 6. Clean up wishlist items for this product
+    await tx.wishlistItem.deleteMany({
+      where: { productId: id },
+    });
   });
 
   if (adminId) {
@@ -386,9 +772,11 @@ export async function deleteProduct(id: string, adminId?: string): Promise<void>
       entityName: product.name,
     });
   }
+
+  await invalidateProductCache({ id: product.id, slug: product.slug, storeId: product.storeId }, redis);
 }
 
-export async function restoreProduct(id: string, adminId?: string): Promise<Product> {
+export async function restoreProduct(id: string, adminId?: string, redis?: Redis | null): Promise<Product> {
   const product = await prisma.product.findUnique({ where: { id } });
   if (!product) throw Object.assign(new Error("Product not found"), { statusCode: 404 });
   if (!product.deletedAt) {
@@ -411,6 +799,8 @@ export async function restoreProduct(id: string, adminId?: string): Promise<Prod
     });
   }
 
+  await invalidateProductCache({ id: restored.id, slug: restored.slug, storeId: restored.storeId }, redis);
+
   return restored;
 }
 
@@ -432,8 +822,8 @@ export async function getProductReviews(slug: string) {
 }
 
 export async function addProductReview(slug: string, userId: string, data: { rating: number; body?: string }) {
-  if (data.rating < 1 || data.rating > 5) {
-    throw Object.assign(new Error("Rating must be between 1 and 5"), { statusCode: 400 });
+  if (!data || typeof data.rating !== "number" || isNaN(data.rating) || data.rating < 1 || data.rating > 5 || !Number.isInteger(data.rating)) {
+    throw Object.assign(new Error("Rating must be an integer between 1 and 5"), { statusCode: 400 });
   }
 
   const product = await prisma.product.findUnique({
@@ -460,3 +850,41 @@ export async function addProductReview(slug: string, userId: string, data: { rat
 
   return review;
 }
+
+export async function getRelatedProducts(slug: string, limit = 6) {
+  const product = await prisma.product.findUnique({
+    where: { slug },
+    select: { id: true, categoryId: true, storeId: true, tags: true, brand: true },
+  });
+  if (!product) throw Object.assign(new Error("Product not found"), { statusCode: 404 });
+
+  const related = await prisma.product.findMany({
+    where: {
+      id: { not: product.id },
+      isActive: true,
+      deletedAt: null,
+      OR: [
+        { categoryId: product.categoryId },
+        ...(product.brand ? [{ brand: product.brand }] : []),
+        ...(product.tags.length > 0 ? [{ tags: { hasSome: product.tags } }] : []),
+      ],
+    },
+    take: limit,
+    orderBy: { createdAt: "desc" },
+    include: {
+      store: { select: { id: true, name: true, slug: true } },
+      category: { select: { id: true, name: true, slug: true } },
+      variants: {
+        where: { deletedAt: null },
+        orderBy: { price: "asc" },
+        include: {
+          attributes: true,
+          images: { orderBy: { position: "asc" } },
+          inventory: true,
+        },
+      },
+    },
+  });
+
+  return related;
+}

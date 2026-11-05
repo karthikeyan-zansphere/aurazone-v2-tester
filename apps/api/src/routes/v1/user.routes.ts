@@ -4,6 +4,8 @@ import { prisma } from "@aurazone/database";
 import { authenticate } from "../../middleware/auth.js";
 import { sendSuccess, sendError } from "../../middleware/response.js";
 
+import bcrypt from "bcryptjs";
+
 const userRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate);
 
@@ -12,7 +14,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       where: { id: request.user!.userId },
       select: {
         id: true, email: true, phone: true, fullName: true,
-        avatar: true, role: true, createdAt: true,
+        avatar: true, role: true, isEmailVerified: true, createdAt: true,
         _count: { select: { orders: true } },
       },
     });
@@ -21,16 +23,62 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.put("/profile", async (request, reply) => {
-    const body = request.body as { fullName?: string; avatar?: string };
+    const body = request.body as { fullName?: string; avatar?: string; phone?: string };
     const user = await prisma.user.update({
       where: { id: request.user!.userId },
       data: {
         ...(body.fullName !== undefined && { fullName: body.fullName }),
         ...(body.avatar !== undefined && { avatar: body.avatar }),
+        ...(body.phone !== undefined && { phone: body.phone }),
       },
-      select: { id: true, email: true, fullName: true, avatar: true, role: true },
+      select: { id: true, email: true, phone: true, fullName: true, avatar: true, role: true, isEmailVerified: true },
     });
     return sendSuccess(reply, user);
+  });
+
+  fastify.put("/change-password", async (request, reply) => {
+    const { currentPassword, newPassword } = request.body as { currentPassword?: string; newPassword?: string };
+    if (!currentPassword || !newPassword) {
+      return sendError(reply, "Current password and new password are required", 400);
+    }
+    if (newPassword.length < 6) {
+      return sendError(reply, "New password must be at least 6 characters", 400);
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: request.user!.userId } });
+    if (!user || !user.password) {
+      return sendError(reply, "User not found", 404);
+    }
+
+    const valid = await bcrypt.compare(currentPassword, user.password);
+    if (!valid) {
+      return sendError(reply, "Incorrect current password", 400);
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedPassword },
+    });
+
+    return sendSuccess(reply, { message: "Password updated successfully" });
+  });
+
+  fastify.delete("/account", async (request, reply) => {
+    const userId = request.user!.userId;
+    // Anonymize/soft delete user and remove sessions
+    await prisma.userSession.deleteMany({ where: { userId } });
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        email: `deleted_${userId}_${Date.now()}@deleted.aurazone.internal`,
+        fullName: "Deleted User",
+        phone: null,
+        avatar: null,
+        password: null,
+      },
+    });
+    return sendSuccess(reply, { message: "Account deleted successfully" });
   });
 
   fastify.get("/addresses", async (request, reply) => {
@@ -43,9 +91,14 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post("/addresses", async (request, reply) => {
     const parsed = addressSchema.safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) {
+      return sendError(reply, parsed.error.issues[0]?.message || "Invalid address format", 400);
+    }
 
-    if (parsed.data.isDefault) {
+    const existingCount = await prisma.address.count({ where: { userId: request.user!.userId } });
+    const isDefault = parsed.data.isDefault || existingCount === 0;
+
+    if (isDefault) {
       await prisma.address.updateMany({
         where: { userId: request.user!.userId, isDefault: true },
         data: { isDefault: false },
@@ -53,7 +106,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const address = await prisma.address.create({
-      data: { userId: request.user!.userId, ...parsed.data },
+      data: { userId: request.user!.userId, ...parsed.data, isDefault },
     });
     return sendSuccess(reply, address, 201);
   });
@@ -61,7 +114,9 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.put("/addresses/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
     const parsed = addressSchema.partial().safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) {
+      return sendError(reply, parsed.error.issues[0]?.message || "Invalid address format", 400);
+    }
 
     const address = await prisma.address.findFirst({ where: { id, userId: request.user!.userId } });
     if (!address) return sendError(reply, "Address not found", 404);

@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import {
   Search, ShoppingCart, ChevronRight, Clock,
-  CheckCircle, XCircle, Truck, Package,
+  CheckCircle, XCircle, Truck, Package, Download,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -41,6 +41,16 @@ const STATUS_ICONS: Record<string, React.ReactNode> = {
 
 const ORDER_STATUSES = ["PENDING", "RECEIVED", "SHIPPED", "DELIVERED", "SUCCESS", "CANCELLED"];
 
+const ALLOWED_ORDER_TRANSITIONS: Record<string, string[]> = {
+  PENDING: ["RECEIVED", "CANCELLED", "FAILED"],
+  RECEIVED: ["SHIPPED", "CANCELLED"],
+  SHIPPED: ["DELIVERED", "CANCELLED"],
+  DELIVERED: ["SUCCESS"],
+  SUCCESS: [],
+  CANCELLED: [],
+  FAILED: [],
+};
+
 export default function OrdersPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -58,15 +68,34 @@ export default function OrdersPage() {
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       api.patch(`/admin/orders/${id}/status`, { status }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "orders"] }),
+    onError: (err: any) => {
+      alert(err.message || "Failed to update order status");
+    },
   });
 
   const orders = data?.data ?? [];
 
+  const handleExportOrders = async () => {
+    try {
+      await api.download("/admin/export/orders", "aurazone_orders_export.csv");
+    } catch (err: any) {
+      alert(err.message || "Failed to export orders CSV");
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <p className="page-label">Operations</p>
-        <h1 className="page-title">Orders</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p className="page-label">Operations</p>
+          <h1 className="page-title">Orders</h1>
+        </div>
+        <button
+          onClick={handleExportOrders}
+          className="flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--color-bg-muted)] transition-colors shadow-sm self-start sm:self-auto"
+        >
+          <Download size={14} /> Export CSV
+        </button>
       </div>
 
       {/* Filters */}
@@ -188,20 +217,34 @@ export default function OrdersPage() {
                       })}
                     </td>
                     <td className="px-5 py-3">
-                      <select
-                        value={order.status}
-                        disabled={["DELIVERED", "SUCCESS", "CANCELLED"].includes(order.status)}
-                        onChange={(e) =>
-                          updateStatusMutation.mutate({ id: order.id, status: e.target.value })
-                        }
-                        className="form-input py-1 px-2 text-xs w-full disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {ORDER_STATUSES.map((s) => (
-                          <option key={s} value={s}>
-                            {s.charAt(0) + s.slice(1).toLowerCase()}
-                          </option>
-                        ))}
-                      </select>
+                      {(() => {
+                        const validNext = ALLOWED_ORDER_TRANSITIONS[order.status] || [];
+                        const isTerminal = validNext.length === 0;
+                        return (
+                          <select
+                            value={order.status}
+                            disabled={isTerminal || updateStatusMutation.isPending}
+                            onChange={(e) => {
+                              const newStatus = e.target.value;
+                              if (newStatus === order.status) return;
+                              if (newStatus === "CANCELLED") {
+                                if (!window.confirm(`Are you sure you want to cancel order ${order.orderNumber}? This will restock inventory.`)) return;
+                              }
+                              updateStatusMutation.mutate({ id: order.id, status: newStatus });
+                            }}
+                            className="form-input py-1 px-2 text-xs w-full disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                          >
+                            <option value={order.status}>
+                              {order.status.charAt(0) + order.status.slice(1).toLowerCase()} (Current)
+                            </option>
+                            {validNext.map((s) => (
+                              <option key={s} value={s}>
+                                → {s.charAt(0) + s.slice(1).toLowerCase()}
+                              </option>
+                            ))}
+                          </select>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))}

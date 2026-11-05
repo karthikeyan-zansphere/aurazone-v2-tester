@@ -2,9 +2,15 @@
 import { create } from "zustand";
 import { api } from "@/lib/api";
 import { useCartStore } from "./cart.store";
+import { useWishlistStore } from "./wishlist.store";
 
 interface User {
-  id: string; email: string; fullName: string | null; avatar: string | null; role: string;
+  id: string;
+  email: string;
+  fullName: string | null;
+  avatar: string | null;
+  role: string;
+  isEmailVerified?: string | Date | null;
 }
 
 interface AuthState {
@@ -15,6 +21,7 @@ interface AuthState {
   signup: (email: string, password: string, fullName?: string) => Promise<void>;
   logout: () => Promise<void>;
   fetchUser: () => Promise<void>;
+  resendVerification: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -26,6 +33,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ user: res.data.user, isAuthenticated: true });
       localStorage.removeItem("guest_session_id");
       useCartStore.getState().fetchCart();
+      useWishlistStore.getState().fetchWishlist();
     }
   },
 
@@ -35,6 +43,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ user: res.data.user, isAuthenticated: true });
       localStorage.removeItem("guest_session_id");
       useCartStore.getState().fetchCart();
+      useWishlistStore.getState().fetchWishlist();
     }
   },
 
@@ -42,6 +51,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     await api.post("/auth/logout");
     set({ user: null, isAuthenticated: false });
     useCartStore.getState().fetchCart();
+    useWishlistStore.getState().clearWishlist();
   },
 
   fetchUser: async () => {
@@ -49,11 +59,16 @@ export const useAuthStore = create<AuthState>((set) => ({
       const res = await api.get<{ user: User }>("/auth/me");
       if (res.data) {
         set({ user: res.data.user, isAuthenticated: true, isLoading: false });
+        useWishlistStore.getState().fetchWishlist();
       } else {
         set({ user: null, isAuthenticated: false, isLoading: false });
       }
     } catch { 
       set({ user: null, isAuthenticated: false, isLoading: false }); 
     }
+  },
+
+  resendVerification: async () => {
+    await api.post("/auth/resend-verification");
   },
 }));

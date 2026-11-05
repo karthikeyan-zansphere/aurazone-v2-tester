@@ -1,6 +1,11 @@
+import path from "path";
 import dotenv from "dotenv";
 
-dotenv.config({ path: "../../.env" });
+// Load .env whether started from apps/api or repo root
+dotenv.config();
+dotenv.config({ path: path.resolve(process.cwd(), ".env") });
+dotenv.config({ path: path.resolve(process.cwd(), "../../.env") });
+dotenv.config({ path: path.resolve(process.cwd(), "../.env") });
 
 export const env = {
   // Server
@@ -15,7 +20,9 @@ export const env = {
   REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379",
 
   // JWT
-  JWT_SECRET: process.env.JWT_SECRET ?? "dev-jwt-secret-change-in-production",
+  JWT_SECRET: process.env.JWT_SECRET ?? process.env.ACCESS_TOKEN_SECRET ?? "dev-jwt-secret-change-in-production",
+  ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET ?? process.env.JWT_SECRET ?? "dev-jwt-secret-change-in-production",
+  REFRESH_TOKEN_SECRET: process.env.REFRESH_TOKEN_SECRET ?? process.env.JWT_SECRET ?? "dev-jwt-secret-change-in-production",
   JWT_ACCESS_EXPIRES: process.env.JWT_ACCESS_EXPIRES ?? "15m",
   JWT_REFRESH_EXPIRES: process.env.JWT_REFRESH_EXPIRES ?? "7d",
 
@@ -72,4 +79,12 @@ if (env.NODE_ENV === "production") {
       process.exit(1);
     }
   }
+}
+
+// Security check: Warn if using superuser/owner role for application connection
+if (env.DATABASE_URL.includes("neondb_owner") || env.DATABASE_URL.includes("postgres:postgres")) {
+  console.warn(
+    "[SECURITY WARNING] Database connection URL appears to use an administrative/owner role (e.g., 'neondb_owner'). " +
+    "For production defense-in-depth, configure a dedicated application role with least-privilege (DML only, no DDL/DROP) permissions."
+  );
 }

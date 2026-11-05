@@ -12,8 +12,17 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "**.amazonaws.com" },
       { protocol: "https", hostname: "**.aurazone.com" },
+      { protocol: "https", hostname: "**.aurazone.shop" },
       { protocol: "https", hostname: "images.unsplash.com" },
     ],
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/verify-email",
+        destination: "/verify",
+      },
+    ];
   },
 };
 

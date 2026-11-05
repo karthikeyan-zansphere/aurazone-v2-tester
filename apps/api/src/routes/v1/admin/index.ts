@@ -2,20 +2,110 @@ import type { FastifyPluginAsync } from "fastify";
 import { storeSchema, categorySchema, productSchema, attributeTemplateSchema, storefrontSectionSchema } from "@aurazone/validators";
 import { parsePagination } from "@aurazone/utils";
 import { authenticate, requireRole, getManagerStoreIds, assertStoreAccess } from "../../../middleware/auth.js";
-import { sendSuccess, sendError, sendPaginated } from "../../../middleware/response.js";
+import { sendSuccess, sendError, sendPaginated, handleRouteError, formatZodError } from "../../../middleware/response.js";
 import * as storeService from "../../../services/store.service.js";
 import * as categoryService from "../../../services/category.service.js";
 import * as productService from "../../../services/product.service.js";
 import * as orderService from "../../../services/order.service.js";
+import { getAvailableNextStatuses } from "../../../services/orderStateMachine.js";
 import * as attrTemplateService from "../../../services/attributeTemplate.service.js";
 import * as auditLogService from "../../../services/auditLog.service.js";
-import { prisma } from "@aurazone/database";
+import { prisma, Prisma, OrderStatus, OrderShipmentStatus } from "@aurazone/database";
 
 const adminRoutes: FastifyPluginAsync = async (fastify) => {
-  // All admin routes require authentication + admin role
+  // All admin routes require authentication + admin or store manager role
   fastify.addHook("preHandler", authenticate);
-  // fastify.addHook("preHandler", requireRole("SUPER_ADMIN", "STORE_MANAGER"));
-  fastify.addHook("preHandler", requireRole("SUPER_ADMIN"));
+  fastify.addHook("preHandler", requireRole("SUPER_ADMIN", "STORE_MANAGER"));
+
+  // ╔═══════════════════════════════════════════════════════════════╗
+  // ║  GLOBAL ADMIN SEARCH                                         ║
+  // ╚═══════════════════════════════════════════════════════════════╝
+
+  fastify.get("/search", async (request, reply) => {
+    const query = request.query as { q?: string };
+    const q = (query.q ?? "").trim();
+    if (!q) {
+      return sendSuccess(reply, { orders: [], products: [], customers: [], stores: [] });
+    }
+
+    const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
+
+    const [orders, products, customers, stores] = await Promise.all([
+      prisma.order.findMany({
+        where: {
+          OR: [
+            { orderNumber: { contains: q, mode: "insensitive" } },
+            { user: { fullName: { contains: q, mode: "insensitive" } } },
+            { user: { email: { contains: q, mode: "insensitive" } } },
+            { orderAddress: { name: { contains: q, mode: "insensitive" } } },
+          ],
+          ...(allowedStoreIds ? { items: { some: { variant: { product: { storeId: { in: allowedStoreIds } } } } } } : {}),
+        },
+        select: {
+          id: true,
+          orderNumber: true,
+          totalAmount: true,
+          status: true,
+          createdAt: true,
+          user: { select: { fullName: true, email: true } },
+          orderAddress: { select: { name: true } },
+        },
+        take: 5,
+        orderBy: { createdAt: "desc" },
+      }),
+
+      prisma.product.findMany({
+        where: {
+          deletedAt: null,
+          OR: [
+            { name: { contains: q, mode: "insensitive" } },
+            { brand: { contains: q, mode: "insensitive" } },
+            { variants: { some: { sku: { contains: q, mode: "insensitive" } } } },
+          ],
+          ...(allowedStoreIds ? { storeId: { in: allowedStoreIds } } : {}),
+        },
+        select: {
+          id: true,
+          name: true,
+          brand: true,
+          store: { select: { name: true } },
+        },
+        take: 5,
+      }),
+
+      prisma.user.findMany({
+        where: {
+          role: "CUSTOMER",
+          OR: [
+            { fullName: { contains: q, mode: "insensitive" } },
+            { email: { contains: q, mode: "insensitive" } },
+            { phone: { contains: q, mode: "insensitive" } },
+          ],
+        },
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+        },
+        take: 5,
+      }),
+
+      prisma.store.findMany({
+        where: {
+          name: { contains: q, mode: "insensitive" },
+          ...(allowedStoreIds ? { id: { in: allowedStoreIds } } : {}),
+        },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+        },
+        take: 5,
+      }),
+    ]);
+
+    return sendSuccess(reply, { orders, products, customers, stores });
+  });
 
   // ╔═══════════════════════════════════════════════════════════════╗
   // ║  STORES                                                       ║
@@ -42,20 +132,18 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       const store = await storeService.getStoreById(id);
       return sendSuccess(reply, store);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
-  fastify.post("/stores", async (request, reply) => {
+  fastify.post("/stores", { preHandler: [requireRole("SUPER_ADMIN")] }, async (request, reply) => {
     const parsed = storeSchema.safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) return sendError(reply, formatZodError(parsed.error), 400);
     try {
       const store = await storeService.createStore(parsed.data, request.user!.userId);
       return sendSuccess(reply, store, 201);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -66,35 +154,32 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       return sendError(reply, "You do not have access to this store", 403);
     }
     const parsed = storeSchema.partial().safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) return sendError(reply, formatZodError(parsed.error), 400);
     try {
       const store = await storeService.updateStore(id, parsed.data, request.user!.userId);
       return sendSuccess(reply, store);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
-  fastify.delete("/stores/:id", async (request, reply) => {
+  fastify.delete("/stores/:id", { preHandler: [requireRole("SUPER_ADMIN")] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     try {
       await storeService.deleteStore(id, request.user!.userId);
       return sendSuccess(reply, { message: "Store deleted" });
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
-  fastify.post("/stores/:id/restore", async (request, reply) => {
+  fastify.post("/stores/:id/restore", { preHandler: [requireRole("SUPER_ADMIN")] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     try {
       const store = await storeService.restoreStore(id, request.user!.userId);
       return sendSuccess(reply, store);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -123,36 +208,33 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       await assertStoreAccess(request.user!, category.store?.id);
       return sendSuccess(reply, category);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
   fastify.post("/categories", async (request, reply) => {
     const parsed = categorySchema.safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) return sendError(reply, formatZodError(parsed.error), 400);
     try {
       await assertStoreAccess(request.user!, parsed.data.storeId);
       const category = await categoryService.createCategory(parsed.data, request.user!.userId);
       return sendSuccess(reply, category, 201);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
   fastify.put("/categories/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
     const parsed = categorySchema.partial().safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) return sendError(reply, formatZodError(parsed.error), 400);
     try {
       const existing = await categoryService.getCategoryById(id);
       await assertStoreAccess(request.user!, existing.store?.id);
       const category = await categoryService.updateCategory(id, parsed.data, request.user!.userId);
       return sendSuccess(reply, category);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -164,8 +246,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       await categoryService.deleteCategory(id, request.user!.userId);
       return sendSuccess(reply, { message: "Category deleted" });
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -196,14 +277,13 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       await assertStoreAccess(request.user!, (product as any).storeId ?? (product as any).store?.id);
       return sendSuccess(reply, product);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
   fastify.post("/products", async (request, reply) => {
     const parsed = productSchema.safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) return sendError(reply, formatZodError(parsed.error), 400);
     try {
       await assertStoreAccess(request.user!, parsed.data.storeId);
       const productData = {
@@ -213,37 +293,34 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
             compareAtPrice: v.compareAtPrice ?? undefined,
           })),
         };
-        const product = await productService.createProduct(productData, request.user!.userId);
+        const product = await productService.createProduct(productData, request.user!.userId, fastify.redis);
       return sendSuccess(reply, product, 201);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
   fastify.put("/products/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
     try {
-      const existing = await productService.getProductById(id);
+      const existing = await productService.getProductById(id, fastify.redis);
       await assertStoreAccess(request.user!, (existing as any).storeId ?? (existing as any).store?.id);
-      const product = await productService.updateProduct(id, request.body as any, request.user!.userId);
+      const product = await productService.updateProduct(id, request.body as any, request.user!.userId, fastify.redis);
       return sendSuccess(reply, product);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
   fastify.delete("/products/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
     try {
-      const existing = await productService.getProductById(id);
+      const existing = await productService.getProductById(id, fastify.redis);
       await assertStoreAccess(request.user!, (existing as any).storeId ?? (existing as any).store?.id);
-      await productService.deleteProduct(id, request.user!.userId);
+      await productService.deleteProduct(id, request.user!.userId, fastify.redis);
       return sendSuccess(reply, { message: "Product deleted" });
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -254,10 +331,14 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
   // Add images to a variant
   fastify.post("/products/:productId/variants/:variantId/images", async (request, reply) => {
     const { productId, variantId } = request.params as { productId: string; variantId: string };
-    const { urls } = request.body as { urls: Array<{ url: string; altText?: string; position?: number }> };
+    const { urls } = (request.body as { urls?: Array<{ url: string; altText?: string; position?: number }> }) || {};
+
+    if (!urls || !Array.isArray(urls) || urls.length === 0) {
+      return sendError(reply, "urls array is required and must not be empty", 400);
+    }
 
     try {
-      const product = await productService.getProductById(productId);
+      const product = await productService.getProductById(productId, fastify.redis);
       await assertStoreAccess(request.user!, (product as any).storeId ?? (product as any).store?.id);
 
       // Verify variant belongs to product
@@ -281,10 +362,11 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
         })),
       });
 
+      await productService.invalidateProductCache({ id: productId, slug: (product as any).slug }, fastify.redis);
+
       return sendSuccess(reply, { count: created.count }, 201);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -293,14 +375,15 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     const { productId, imageId } = request.params as { productId: string; imageId: string };
 
     try {
-      const product = await productService.getProductById(productId);
+      const product = await productService.getProductById(productId, fastify.redis);
       await assertStoreAccess(request.user!, (product as any).storeId ?? (product as any).store?.id);
 
       await prisma.productImage.delete({ where: { id: imageId } });
+      await productService.invalidateProductCache({ id: productId, slug: (product as any).slug }, fastify.redis);
+
       return sendSuccess(reply, { message: "Image deleted" });
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -327,37 +410,131 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const [coupons, total] = await Promise.all([
-      prisma.coupon.findMany({ where, skip, take, orderBy: { createdAt: "desc" } }),
+      prisma.coupon.findMany({
+        where,
+        skip,
+        take,
+        orderBy: { createdAt: "desc" },
+        include: {
+          products: {
+            include: {
+              product: {
+                select: { id: true, name: true, slug: true, brand: true }
+              }
+            }
+          },
+          _count: {
+            select: { products: true, orders: true, usages: true }
+          }
+        }
+      }),
       prisma.coupon.count({ where })
     ]);
     
     return sendPaginated(reply, coupons, total, Math.floor(skip / take) + 1, take);
   });
 
+  fastify.get("/coupons/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const coupon = await prisma.coupon.findUnique({
+      where: { id },
+      include: {
+        products: {
+          include: {
+            product: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                brand: true,
+                storeId: true,
+                variants: {
+                  where: { deletedAt: null },
+                  select: { id: true, price: true, images: { take: 1, orderBy: { position: "asc" } } },
+                  take: 1
+                }
+              }
+            }
+          }
+        },
+        _count: { select: { products: true, orders: true, usages: true } }
+      }
+    });
+
+    if (!coupon) return sendError(reply, "Coupon not found", 404);
+
+    const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
+    if (allowedStoreIds && coupon.storeId && !allowedStoreIds.includes(coupon.storeId)) {
+      return sendError(reply, "You do not have access to this store", 403);
+    }
+
+    return sendSuccess(reply, coupon);
+  });
+
   fastify.post("/coupons", async (request, reply) => {
-    const body = request.body as any;
+    const body = (request.body as any) || {};
+    if (!body.code || typeof body.code !== "string" || !body.code.trim()) {
+      return sendError(reply, "Coupon code is required", 400);
+    }
+    if (!body.discountType || !["PERCENTAGE", "FIXED_AMOUNT"].includes(body.discountType)) {
+      return sendError(reply, "discountType must be PERCENTAGE or FIXED_AMOUNT", 400);
+    }
+    if (body.discountValue === undefined || body.discountValue === null || Number(body.discountValue) <= 0 || isNaN(Number(body.discountValue))) {
+      return sendError(reply, "discountValue must be a positive number", 400);
+    }
+
+    const cleanCode = body.code.trim().toUpperCase();
     const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
     if (allowedStoreIds && body.storeId && !allowedStoreIds.includes(body.storeId)) {
       return sendError(reply, "You do not have access to this store", 403);
     }
 
-    const existing = await prisma.coupon.findUnique({ where: { code: body.code } });
+    const existing = await prisma.coupon.findUnique({ where: { code: cleanCode } });
     if (existing) return sendError(reply, "Coupon code already exists", 400);
 
-    const coupon = await prisma.coupon.create({
-      data: {
-        code: body.code.toUpperCase(),
-        description: body.description,
-        discountType: body.discountType,
-        discountValue: body.discountValue,
-        minOrderValue: body.minOrderValue,
-        maxDiscount: body.maxDiscount,
-        usageLimit: body.usageLimit,
-        startDate: body.startDate ? new Date(body.startDate) : null,
-        endDate: body.endDate ? new Date(body.endDate) : null,
-        isActive: body.isActive ?? true,
-        storeId: body.storeId || null,
-      }
+    const isProductSpecific = Boolean(body.isProductSpecific);
+    const productIds: string[] = Array.isArray(body.productIds) ? body.productIds : [];
+
+    const coupon = await prisma.$transaction(async (tx) => {
+      const created = await tx.coupon.create({
+        data: {
+          code: cleanCode,
+          description: body.description || null,
+          discountType: body.discountType,
+          discountValue: body.discountValue,
+          minOrderValue: body.minOrderValue ? body.minOrderValue : null,
+          maxDiscount: body.maxDiscount ? body.maxDiscount : null,
+          usageLimit: body.usageLimit ? Number(body.usageLimit) : null,
+          startDate: body.startDate ? new Date(body.startDate) : null,
+          endDate: body.endDate ? new Date(body.endDate) : null,
+          isActive: body.isActive ?? true,
+          isProductSpecific,
+          showInStorefront: body.showInStorefront ?? false,
+          bannerText: body.bannerText || null,
+          bannerColor: body.bannerColor || null,
+          storeId: body.storeId || null,
+          ...(isProductSpecific && productIds.length > 0
+            ? {
+                products: {
+                  create: productIds.map((pid: string) => ({
+                    productId: pid,
+                  })),
+                },
+              }
+            : {}),
+        },
+        include: {
+          products: {
+            include: {
+              product: {
+                select: { id: true, name: true, slug: true },
+              },
+            },
+          },
+        },
+      });
+
+      return created;
     });
 
     await auditLogService.logAction({
@@ -386,21 +563,55 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       return sendError(reply, "You cannot reassign to this store", 403);
     }
 
-    const coupon = await prisma.coupon.update({
-      where: { id },
-      data: {
-        code: body.code?.toUpperCase(),
-        description: body.description,
-        discountType: body.discountType,
-        discountValue: body.discountValue,
-        minOrderValue: body.minOrderValue,
-        maxDiscount: body.maxDiscount,
-        usageLimit: body.usageLimit,
-        startDate: body.startDate !== undefined ? (body.startDate ? new Date(body.startDate) : null) : undefined,
-        endDate: body.endDate !== undefined ? (body.endDate ? new Date(body.endDate) : null) : undefined,
-        isActive: body.isActive,
-        storeId: body.storeId !== undefined ? body.storeId : undefined,
+    const isProductSpecific = body.isProductSpecific !== undefined ? Boolean(body.isProductSpecific) : existing.isProductSpecific;
+    const productIds: string[] | undefined = Array.isArray(body.productIds) ? body.productIds : undefined;
+
+    const coupon = await prisma.$transaction(async (tx) => {
+      // If productIds were specified or isProductSpecific changed
+      if (productIds !== undefined || body.isProductSpecific !== undefined) {
+        await tx.couponProduct.deleteMany({ where: { couponId: id } });
+        if (isProductSpecific && productIds && productIds.length > 0) {
+          await tx.couponProduct.createMany({
+            data: productIds.map((pid) => ({
+              couponId: id,
+              productId: pid,
+            })),
+            skipDuplicates: true,
+          });
+        }
       }
+
+      const updated = await tx.coupon.update({
+        where: { id },
+        data: {
+          code: body.code?.toUpperCase(),
+          description: body.description !== undefined ? body.description : undefined,
+          discountType: body.discountType,
+          discountValue: body.discountValue,
+          minOrderValue: body.minOrderValue !== undefined ? (body.minOrderValue ? body.minOrderValue : null) : undefined,
+          maxDiscount: body.maxDiscount !== undefined ? (body.maxDiscount ? body.maxDiscount : null) : undefined,
+          usageLimit: body.usageLimit !== undefined ? (body.usageLimit ? Number(body.usageLimit) : null) : undefined,
+          startDate: body.startDate !== undefined ? (body.startDate ? new Date(body.startDate) : null) : undefined,
+          endDate: body.endDate !== undefined ? (body.endDate ? new Date(body.endDate) : null) : undefined,
+          isActive: body.isActive !== undefined ? body.isActive : undefined,
+          isProductSpecific,
+          showInStorefront: body.showInStorefront !== undefined ? body.showInStorefront : undefined,
+          bannerText: body.bannerText !== undefined ? body.bannerText : undefined,
+          bannerColor: body.bannerColor !== undefined ? body.bannerColor : undefined,
+          storeId: body.storeId !== undefined ? body.storeId : undefined,
+        },
+        include: {
+          products: {
+            include: {
+              product: {
+                select: { id: true, name: true, slug: true },
+              },
+            },
+          },
+        },
+      });
+
+      return updated;
     });
 
     await auditLogService.logAction({
@@ -457,33 +668,30 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       const template = await attrTemplateService.getAttributeTemplateById(id);
       return sendSuccess(reply, template);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
   fastify.post("/attribute-templates", async (request, reply) => {
     const parsed = attributeTemplateSchema.safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) return sendError(reply, formatZodError(parsed.error), 400);
     try {
       const template = await attrTemplateService.createAttributeTemplate(parsed.data);
       return sendSuccess(reply, template, 201);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
   fastify.put("/attribute-templates/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
     const parsed = attributeTemplateSchema.partial().safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) return sendError(reply, formatZodError(parsed.error), 400);
     try {
       const template = await attrTemplateService.updateAttributeTemplate(id, parsed.data);
       return sendSuccess(reply, template);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -493,8 +701,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       await attrTemplateService.deleteAttributeTemplate(id);
       return sendSuccess(reply, { message: "Attribute template deleted" });
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -525,7 +732,16 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
 
     const where: any = {};
-    if (query.status) where.status = query.status;
+    if (query.status) {
+      if (!Object.values(OrderStatus).includes(query.status as OrderStatus)) {
+        return sendError(
+          reply,
+          `Invalid order status '${query.status}'. Must be one of: ${Object.values(OrderStatus).join(", ")}`,
+          400
+        );
+      }
+      where.status = query.status;
+    }
     if (query.search) {
       where.OR = [
         { orderNumber: { contains: query.search, mode: "insensitive" } },
@@ -581,8 +797,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       }
       return sendSuccess(reply, order);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -591,6 +806,14 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     const { status } = request.body as { status: string };
 
     if (!status) return sendError(reply, "status is required", 400);
+
+    if (!Object.values(OrderStatus).includes(status as OrderStatus)) {
+      return sendError(
+        reply,
+        `Invalid order status '${status}'. Must be one of: ${Object.values(OrderStatus).join(", ")}`,
+        400
+      );
+    }
 
     try {
       const order = await orderService.getOrderById(id);
@@ -609,8 +832,20 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       const updatedOrder = await orderService.updateOrderStatus(id, status, request.user!.userId);
       return sendSuccess(reply, updatedOrder);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
+    }
+  });
+
+  fastify.get("/orders/:id/available-transitions", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    try {
+      const order = await orderService.getOrderById(id);
+      return sendSuccess(reply, {
+        currentStatus: order.status,
+        availableStatuses: getAvailableNextStatuses(order.status),
+      });
+    } catch (err: unknown) {
+      return handleRouteError(reply, err);
     }
   });
 
@@ -641,7 +876,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post("/storefront", async (request, reply) => {
     const parsed = storefrontSectionSchema.safeParse(request.body);
-    if (!parsed.success) return sendError(reply, parsed.error.errors[0].message, 400);
+    if (!parsed.success) return sendError(reply, formatZodError(parsed.error), 400);
 
     await assertStoreAccess(request.user!, parsed.data.storeId);
 
@@ -790,7 +1025,10 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
     const storeWhere = allowedStoreIds ? { id: { in: allowedStoreIds } } : {};
     const productWhere = allowedStoreIds ? { storeId: { in: allowedStoreIds } } : {};
-    const orderWhere = allowedStoreIds ? { items: { some: { variant: { product: { storeId: { in: allowedStoreIds } } } } } } : {};
+    const orderWhere: Prisma.OrderWhereInput = {
+      deletedAt: null,
+      ...(allowedStoreIds ? { items: { some: { variant: { product: { storeId: { in: allowedStoreIds } } } } } } : {}),
+    };
 
     const [
       totalStores, totalProducts, totalOrders, totalUsers,
@@ -880,9 +1118,11 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch("/inventory/:variantId", async (request, reply) => {
     const { variantId } = request.params as { variantId: string };
-    const { quantity, type, note } = request.body as { quantity: number; type?: string; note?: string };
+    const { quantity, type, note } = (request.body as { quantity?: number; type?: string; note?: string }) || {};
 
-    if (quantity === undefined || quantity === null) return sendError(reply, "quantity is required", 400);
+    if (quantity === undefined || quantity === null || typeof quantity !== "number" || isNaN(quantity) || quantity < 0 || !Number.isInteger(quantity)) {
+      return sendError(reply, "A valid non-negative integer quantity is required", 400);
+    }
 
     try {
       const inv = await prisma.inventory.findUnique({ 
@@ -892,6 +1132,14 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       if (!inv) return sendError(reply, "Inventory not found", 404);
       
       await assertStoreAccess(request.user!, inv.variant.product.storeId);
+
+      if (quantity < inv.reserved) {
+        return sendError(
+          reply,
+          `Cannot reduce physical stock to ${quantity} because ${inv.reserved} units are currently reserved in active customer carts`,
+          400
+        );
+      }
 
       const updated = await prisma.$transaction(async (tx) => {
         const result = await tx.inventory.update({
@@ -903,6 +1151,8 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
           data: {
             variantId,
             quantity: quantity - inv.quantity,
+            balanceAfter: result.quantity,
+            reservedAfter: result.reserved,
             type: (type as any) ?? "MANUAL",
             performedBy: request.user!.userId,
             note: note ?? `Stock adjusted from ${inv.quantity} to ${quantity}`,
@@ -922,8 +1172,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
 
       return sendSuccess(reply, updated);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -941,7 +1190,16 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       where.order = { items: { some: { variant: { product: { storeId: { in: allowedStoreIds } } } } } };
     }
     
-    if (query.status) where.status = query.status;
+    if (query.status) {
+      if (!Object.values(OrderShipmentStatus).includes(query.status as OrderShipmentStatus)) {
+        return sendError(
+          reply,
+          `Invalid shipment status '${query.status}'. Must be one of: ${Object.values(OrderShipmentStatus).join(", ")}`,
+          400
+        );
+      }
+      where.status = query.status;
+    }
     if (query.search) {
       where.OR = [
         { trackingNumber: { contains: query.search, mode: "insensitive" } },
@@ -1019,18 +1277,17 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
 
       return sendSuccess(reply, updated);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
   fastify.post("/shipments", async (request, reply) => {
-    const body = request.body as {
-      orderId: string;
+    const body = (request.body as {
+      orderId?: string;
       courierName?: string;
       trackingNumber?: string;
       trackingUrl?: string;
-    };
+    }) || {};
 
     if (!body.orderId) return sendError(reply, "orderId is required", 400);
 
@@ -1061,8 +1318,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
 
       return sendSuccess(reply, shipment, 201);
     } catch (err: unknown) {
-      const error = err as Error & { statusCode?: number };
-      return sendError(reply, error.message, error.statusCode ?? 500);
+      return handleRouteError(reply, err);
     }
   });
 
@@ -1166,7 +1422,10 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     since.setDate(since.getDate() - daysBack);
 
     const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
-    const orderWhere = allowedStoreIds ? { items: { some: { variant: { product: { storeId: { in: allowedStoreIds } } } } } } : {};
+    const orderWhere: Prisma.OrderWhereInput = {
+      deletedAt: null,
+      ...(allowedStoreIds ? { items: { some: { variant: { product: { storeId: { in: allowedStoreIds } } } } } } : {}),
+    };
 
     const [
       totalRevenue,
@@ -1191,21 +1450,26 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       }),
 
       // Revenue by day (last N days)
-      prisma.$queryRawUnsafe<Array<{ day: string; revenue: number; orders: number }>>(
-        `SELECT DATE(o.created_at) as day,
-                COALESCE(SUM(o.total_amount), 0)::float as revenue,
-                COUNT(DISTINCT o.id)::int as orders
-         FROM "Order" o
-         ${allowedStoreIds && allowedStoreIds.length > 0 ? `
-           JOIN "OrderItem" oi ON o.id = oi.order_id
-           JOIN "ProductVariant" pv ON oi.variant_id = pv.id
-           JOIN "Product" p ON pv.product_id = p.id
-           WHERE o.created_at >= $1 AND p.store_id IN (${allowedStoreIds.map(id => `'${id}'`).join(',')})
-         ` : 'WHERE o.created_at >= $1'}
-         GROUP BY DATE(o.created_at)
-         ORDER BY day ASC`,
-        since
-      ),
+      allowedStoreIds && allowedStoreIds.length > 0
+        ? prisma.$queryRaw<Array<{ day: string; revenue: number; orders: number }>>`
+            SELECT DATE(o.created_at) as day,
+                   COALESCE(SUM(o.total_amount), 0)::float as revenue,
+                   COUNT(DISTINCT o.id)::int as orders
+            FROM "Order" o
+            JOIN "OrderItem" oi ON o.id = oi.order_id
+            JOIN "ProductVariant" pv ON oi.variant_id = pv.id
+            JOIN "Product" p ON pv.product_id = p.id
+            WHERE o.created_at >= ${since} AND p.store_id IN (${Prisma.join(allowedStoreIds)})
+            GROUP BY DATE(o.created_at)
+            ORDER BY day ASC`
+        : prisma.$queryRaw<Array<{ day: string; revenue: number; orders: number }>>`
+            SELECT DATE(o.created_at) as day,
+                   COALESCE(SUM(o.total_amount), 0)::float as revenue,
+                   COUNT(DISTINCT o.id)::int as orders
+            FROM "Order" o
+            WHERE o.created_at >= ${since}
+            GROUP BY DATE(o.created_at)
+            ORDER BY day ASC`,
 
       // Top products by order count
       prisma.orderItem.groupBy({
@@ -1354,6 +1618,245 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       where: { id, userId: request.user!.userId },
     });
     return sendSuccess(reply, { message: "Session revoked" });
+  });
+
+  // ╔═══════════════════════════════════════════════════════════════╗
+  // ║  REVIEWS MODERATION                                           ║
+  // ╚═══════════════════════════════════════════════════════════════╝
+
+  fastify.get("/reviews", async (request, reply) => {
+    const query = request.query as Record<string, string>;
+    const { skip, take } = parsePagination(query.skip, query.take);
+    const where: any = {};
+
+    if (query.status === "APPROVED") where.isApproved = true;
+    else if (query.status === "PENDING") where.isApproved = false;
+
+    if (query.search) {
+      where.OR = [
+        { product: { name: { contains: query.search, mode: "insensitive" } } },
+        { user: { fullName: { contains: query.search, mode: "insensitive" } } },
+        { body: { contains: query.search, mode: "insensitive" } },
+      ];
+    }
+
+    const [reviews, total] = await Promise.all([
+      prisma.productReview.findMany({
+        where,
+        skip,
+        take,
+        orderBy: { createdAt: "desc" },
+        include: {
+          user: { select: { id: true, fullName: true, email: true, avatar: true } },
+          product: { select: { id: true, name: true, slug: true } },
+        },
+      }),
+      prisma.productReview.count({ where }),
+    ]);
+
+    return sendPaginated(reply, reviews, total, Math.floor(skip / take) + 1, take);
+  });
+
+  fastify.put("/reviews/:id/approve", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const review = await prisma.productReview.update({
+      where: { id },
+      data: { isApproved: true },
+    });
+    return sendSuccess(reply, review);
+  });
+
+  fastify.put("/reviews/:id/reject", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const review = await prisma.productReview.update({
+      where: { id },
+      data: { isApproved: false },
+    });
+    return sendSuccess(reply, review);
+  });
+
+  fastify.delete("/reviews/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    await prisma.productReview.delete({ where: { id } });
+    return sendSuccess(reply, { message: "Review deleted successfully" });
+  });
+
+  // ╔═══════════════════════════════════════════════════════════════╗
+  // ║  PAYMENTS & REFUNDS                                           ║
+  // ╚═══════════════════════════════════════════════════════════════╝
+
+  fastify.get("/payments", async (request, reply) => {
+    const query = request.query as Record<string, string>;
+    const { skip, take } = parsePagination(query.skip, query.take);
+    const where: any = {};
+
+    if (query.search) {
+      where.OR = [
+        { orderNumber: { contains: query.search, mode: "insensitive" } },
+        { razorpayPaymentId: { contains: query.search, mode: "insensitive" } },
+        { user: { email: { contains: query.search, mode: "insensitive" } } },
+      ];
+    }
+
+    const [orders, total] = await Promise.all([
+      prisma.order.findMany({
+        where,
+        skip,
+        take,
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          orderNumber: true,
+          totalAmount: true,
+          status: true,
+          paymentStatus: true,
+          paymentMethod: true,
+          razorpayOrderId: true,
+          razorpayPaymentId: true,
+          createdAt: true,
+          user: { select: { fullName: true, email: true } },
+          orderAddress: { select: { name: true, phone: true } },
+          payments: {
+            take: 1,
+            orderBy: { createdAt: "desc" },
+            select: { id: true, gateway: true, gatewayPaymentId: true, amount: true, status: true, paidAt: true },
+          },
+        },
+      }),
+      prisma.order.count({ where }),
+    ]);
+
+    return sendPaginated(reply, orders, total, Math.floor(skip / take) + 1, take);
+  });
+
+  fastify.post("/payments/:id/refund", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = request.body as { reason?: string; amount?: number } | undefined;
+    const idempotencyKey = (request.headers["idempotency-key"] || request.headers["x-idempotency-key"]) as string | undefined;
+
+    try {
+      const refund = await orderService.initiateRefund({
+        orderId: id,
+        amount: body?.amount,
+        reason: body?.reason,
+        adminId: request.user!.userId,
+        idempotencyKey,
+      });
+
+      await auditLogService.logAction({
+        adminId: request.user!.userId,
+        action: "REFUND",
+        entity: "PAYMENT",
+        entityId: refund.id,
+        entityName: `Refund ₹${refund.amount} for Order ${id}`,
+      });
+
+      return sendSuccess(reply, {
+        message: "Refund processed successfully",
+        refund,
+      });
+    } catch (err: unknown) {
+      return handleRouteError(reply, err);
+    }
+  });
+
+  // ╔═══════════════════════════════════════════════════════════════╗
+  // ║  CSV EXPORT REPORTING                                         ║
+  // ╚═══════════════════════════════════════════════════════════════╝
+
+  fastify.get("/export/orders", async (request, reply) => {
+    const orders = await prisma.order.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: { select: { fullName: true, email: true } },
+        orderAddress: { select: { name: true, city: true, state: true } },
+        _count: { select: { items: true } },
+      },
+      take: 1000,
+    });
+
+    const headers = ["Order Number", "Date", "Customer Name", "Customer Email", "Status", "Payment Status", "Payment Method", "Items Count", "Total Amount (INR)"];
+    const rows = orders.map((o) => [
+      `"${o.orderNumber}"`,
+      `"${o.createdAt.toISOString()}"`,
+      `"${(o.orderAddress?.name || o.user?.fullName || "Guest").replace(/"/g, '""')}"`,
+      `"${(o.user?.email || "").replace(/"/g, '""')}"`,
+      `"${o.status}"`,
+      `"${o.paymentStatus}"`,
+      `"${o.paymentMethod}"`,
+      o._count.items,
+      Number(o.totalAmount).toFixed(2),
+    ]);
+
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    reply.header("Content-Type", "text/csv");
+    reply.header("Content-Disposition", 'attachment; filename="aurazone_orders_export.csv"');
+    return reply.send(csvContent);
+  });
+
+  fastify.get("/export/customers", { preHandler: [requireRole("SUPER_ADMIN")] }, async (request, reply) => {
+    const customers = await prisma.user.findMany({
+      where: { role: "CUSTOMER" },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        createdAt: true,
+        _count: { select: { orders: true } },
+      },
+      take: 1000,
+    });
+
+    const headers = ["Customer ID", "Full Name", "Email", "Phone", "Orders Count", "Joined Date"];
+    const rows = customers.map((c) => [
+      `"${c.id}"`,
+      `"${(c.fullName || "").replace(/"/g, '""')}"`,
+      `"${(c.email || "").replace(/"/g, '""')}"`,
+      `"${(c.phone || "").replace(/"/g, '""')}"`,
+      c._count.orders,
+      `"${c.createdAt.toISOString()}"`,
+    ]);
+
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    reply.header("Content-Type", "text/csv");
+    reply.header("Content-Disposition", 'attachment; filename="aurazone_customers_export.csv"');
+    return reply.send(csvContent);
+  });
+
+  fastify.get("/export/inventory", async (request, reply) => {
+    const variants = await prisma.productVariant.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      include: {
+        product: { select: { name: true, brand: true, store: { select: { name: true } } } },
+        inventory: true,
+      },
+      take: 1000,
+    });
+
+    const headers = ["SKU", "Product Name", "Brand", "Store", "Price (INR)", "Stock Quantity", "Reserved", "Available", "Status"];
+    const rows = variants.map((v) => {
+      const qty = v.inventory?.quantity ?? 0;
+      const res = v.inventory?.reserved ?? 0;
+      return [
+        `"${v.sku}"`,
+        `"${v.product.name.replace(/"/g, '""')}"`,
+        `"${(v.product.brand || "").replace(/"/g, '""')}"`,
+        `"${v.product.store.name.replace(/"/g, '""')}"`,
+        Number(v.price).toFixed(2),
+        qty,
+        res,
+        Math.max(0, qty - res),
+        `"${v.isAvailable ? "ACTIVE" : "INACTIVE"}"`,
+      ];
+    });
+
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    reply.header("Content-Type", "text/csv");
+    reply.header("Content-Disposition", 'attachment; filename="aurazone_inventory_export.csv"');
+    return reply.send(csvContent);
   });
 };
 

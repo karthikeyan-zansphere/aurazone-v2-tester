@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Store, Tag, Package, ShoppingCart,
   CreditCard, Truck, BarChart3, Bell, Settings,
-  Layers, ChevronLeft, ChevronRight, Users, X,
+  Layers, ChevronLeft, ChevronRight, Users, X, MessageSquare,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useUiStore } from "@/stores/ui.store";
@@ -28,6 +28,7 @@ const NAV_GROUPS = [
       { href: "/stores", label: "Stores", icon: Store },
       { href: "/products", label: "Products", icon: Tag },
       { href: "/coupons", label: "Coupons", icon: Tag },
+      { href: "/reviews", label: "Reviews", icon: MessageSquare },
     ],
   },
   {
@@ -114,6 +115,7 @@ export function Sidebar() {
         {/* Desktop Collapse toggle */}
         <button
           onClick={() => setCollapsed((c) => !c)}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           className="hidden md:flex absolute -right-3 top-16 h-6 w-6 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] shadow-sm hover:bg-[var(--color-bg-muted)] transition-colors"
         >
           {collapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
