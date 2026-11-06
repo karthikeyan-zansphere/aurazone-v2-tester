@@ -10,6 +10,7 @@ import * as orderService from "../../../services/order.service.js";
 import { getAvailableNextStatuses } from "../../../services/orderStateMachine.js";
 import * as attrTemplateService from "../../../services/attributeTemplate.service.js";
 import * as auditLogService from "../../../services/auditLog.service.js";
+import { createStaffNotification } from "../../../services/notification.service.js";
 import { prisma, Prisma, OrderStatus, OrderShipmentStatus } from "@aurazone/database";
 
 const adminRoutes: FastifyPluginAsync = async (fastify) => {
@@ -367,13 +368,13 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       await assertStoreAccess(request.user!, parsed.data.storeId);
       const productData = {
-          ...parsed.data,
-          variants: parsed.data.variants.map((v) => ({
-            ...v,
-            compareAtPrice: v.compareAtPrice ?? undefined,
-          })),
-        };
-        const product = await productService.createProduct(productData, request.user!.userId, fastify.redis);
+        ...parsed.data,
+        variants: parsed.data.variants.map((v) => ({
+          ...v,
+          compareAtPrice: v.compareAtPrice ?? undefined,
+        })),
+      };
+      const product = await productService.createProduct(productData, request.user!.userId, fastify.redis);
       return sendSuccess(reply, product, 201);
     } catch (err: unknown) {
       return handleRouteError(reply, err);
@@ -475,16 +476,16 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     const query = request.query as Record<string, string>;
     const { skip, take } = parsePagination(query.skip, query.take, 100, query.page);
     const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
-    
+
     const where: any = {};
     if (allowedStoreIds) {
-      where.storeId = query.storeId && allowedStoreIds.includes(query.storeId) 
-        ? query.storeId 
+      where.storeId = query.storeId && allowedStoreIds.includes(query.storeId)
+        ? query.storeId
         : { in: allowedStoreIds };
     } else if (query.storeId) {
       where.storeId = query.storeId;
     }
-    
+
     if (query.search) {
       where.code = { contains: query.search, mode: "insensitive" };
     }
@@ -510,7 +511,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       }),
       prisma.coupon.count({ where })
     ]);
-    
+
     return sendPaginated(reply, coupons, total, Math.floor(skip / take) + 1, take);
   });
 
@@ -560,7 +561,17 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       return sendError(reply, "discountType must be PERCENTAGE or FIXED_AMOUNT", 400);
     }
     if (body.discountValue === undefined || body.discountValue === null || Number(body.discountValue) <= 0 || isNaN(Number(body.discountValue))) {
-      return sendError(reply, "discountValue must be a positive number", 400);
+      return sendError(reply, "Discount value must be greater than zero", 400);
+    }
+    if (body.discountType === "PERCENTAGE" && Number(body.discountValue) > 100) {
+      return sendError(reply, "Percentage discount must be between 1 and 100", 400);
+    }
+    if (body.startDate && body.endDate) {
+      const start = new Date(body.startDate);
+      const end = new Date(body.endDate);
+      if (end <= start) {
+        return sendError(reply, "End date must be after start date", 400);
+      }
     }
 
     const cleanCode = body.code.trim().toUpperCase();
@@ -570,7 +581,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const existing = await prisma.coupon.findUnique({ where: { code: cleanCode } });
-    if (existing) return sendError(reply, "Coupon code already exists", 400);
+    if (existing) return sendError(reply, "Coupon code already exists", 409);
 
     const isProductSpecific = Boolean(body.isProductSpecific);
     const productIds: string[] = Array.isArray(body.productIds) ? body.productIds : [];
@@ -595,12 +606,12 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
           storeId: body.storeId || null,
           ...(isProductSpecific && productIds.length > 0
             ? {
-                products: {
-                  create: productIds.map((pid: string) => ({
-                    productId: pid,
-                  })),
-                },
-              }
+              products: {
+                create: productIds.map((pid: string) => ({
+                  productId: pid,
+                })),
+              },
+            }
             : {}),
         },
         include: {
@@ -631,7 +642,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.put("/coupons/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = request.body as any;
-    
+
     const existing = await prisma.coupon.findUnique({ where: { id } });
     if (!existing) return sendError(reply, "Coupon not found", 404);
 
@@ -649,6 +660,35 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       if (!isNaN(newLimit) && newLimit < existing.usedCount) {
         return sendError(reply, 'Cannot set usage limit (' + newLimit + ') lower than current redemption count (' + existing.usedCount + ')', 400);
       }
+    }
+
+    if (body.discountValue !== undefined) {
+      if (body.discountValue === null || Number(body.discountValue) <= 0 || isNaN(Number(body.discountValue))) {
+        return sendError(reply, "Discount value must be greater than zero", 400);
+      }
+    }
+    const effDiscountType = body.discountType || existing.discountType;
+    const effDiscountValue = body.discountValue !== undefined ? Number(body.discountValue) : Number(existing.discountValue);
+    if (effDiscountType === "PERCENTAGE" && effDiscountValue > 100) {
+      return sendError(reply, "Percentage discount must be between 1 and 100", 400);
+    }
+
+    const effStartDate = body.startDate !== undefined ? (body.startDate ? new Date(body.startDate) : null) : existing.startDate;
+    const effEndDate = body.endDate !== undefined ? (body.endDate ? new Date(body.endDate) : null) : existing.endDate;
+    if (effStartDate && effEndDate && new Date(effEndDate) <= new Date(effStartDate)) {
+      return sendError(reply, "End date must be after start date", 400);
+    }
+
+    if (body.usageLimit !== undefined && body.usageLimit !== null) {
+      const newLimit = Number(body.usageLimit);
+      if (!isNaN(newLimit) && newLimit < existing.usedCount) {
+        return sendError(reply, "Usage limit cannot be lower than the existing redemption count", 400);
+      }
+    }
+
+    if (body.code && body.code.trim().toUpperCase() !== existing.code) {
+      const dup = await prisma.coupon.findUnique({ where: { code: body.code.trim().toUpperCase() } });
+      if (dup) return sendError(reply, "Coupon code already exists", 409);
     }
 
     const isProductSpecific = body.isProductSpecific !== undefined ? Boolean(body.isProductSpecific) : existing.isProductSpecific;
@@ -715,7 +755,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete("/coupons/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
-    
+
     const existing = await prisma.coupon.findUnique({ where: { id } });
     if (!existing) return sendError(reply, "Coupon not found", 404);
 
@@ -846,15 +886,15 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
         where, orderBy: { createdAt: "desc" }, skip, take,
         include: {
           user: { select: { id: true, fullName: true, email: true } },
-          items: { 
-            include: { 
-              variant: { 
-                include: { 
+          items: {
+            include: {
+              variant: {
+                include: {
                   product: { select: { name: true } },
                   images: { take: 1, orderBy: { position: 'asc' } }
                 }
               }
-            } 
+            }
           },
           orderAddress: true,
           payments: { select: { status: true } },
@@ -909,7 +949,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (allowedStoreIds) {
         const orderStoreIds = (order.items as any[]).map((i: any) => i.variant?.product?.storeId).filter(Boolean);
-        
+
         // A manager must have access to ALL stores represented in the order to change its global status
         const hasAccessToAll = orderStoreIds.every((sid: string) => allowedStoreIds.includes(sid));
         if (!hasAccessToAll) {
@@ -941,6 +981,58 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
   // ║  STOREFRONT CMS                                               ║
   // ╚═══════════════════════════════════════════════════════════════╝
 
+  function validateStorefrontContent(type: string, content: Record<string, unknown> | undefined): string | null {
+    if (!content || typeof content !== "object") return null;
+
+    const checkLinks = (obj: any): string | null => {
+      if (!obj || typeof obj !== "object") return null;
+      for (const [key, val] of Object.entries(obj)) {
+        if (typeof val === "string") {
+          const trimmed = val.trim().toLowerCase();
+          if (trimmed.startsWith("javascript:") || trimmed.includes("javascript:")) {
+            return "Links cannot contain javascript: protocol";
+          }
+        } else if (typeof val === "object") {
+          const err = checkLinks(val);
+          if (err) return err;
+        }
+      }
+      return null;
+    };
+
+    const linkErr = checkLinks(content);
+    if (linkErr) return linkErr;
+
+    if (type === "CUSTOM_HTML") {
+      const allStrings: string[] = [];
+      const collectStrings = (obj: any) => {
+        if (!obj) return;
+        if (typeof obj === "string") allStrings.push(obj);
+        else if (typeof obj === "object") {
+          for (const val of Object.values(obj)) collectStrings(val);
+        }
+      };
+      collectStrings(content);
+
+      for (const str of allStrings) {
+        if (/<script\b/i.test(str)) {
+          return "Custom HTML cannot contain script tags";
+        }
+        if (/\bon\w+\s*=/i.test(str)) {
+          return "Custom HTML cannot contain inline event handlers";
+        }
+        if (/javascript:/i.test(str)) {
+          return "Custom HTML cannot contain javascript: links";
+        }
+        if (/@import\b/i.test(str)) {
+          return "Custom HTML cannot contain external CSS @import statements";
+        }
+      }
+    }
+
+    return null;
+  }
+
   fastify.get("/storefront", async (request, reply) => {
     const query = request.query as Record<string, string>;
     const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
@@ -962,9 +1054,24 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     return sendSuccess(reply, sections);
   });
 
+  fastify.get("/storefront/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const section = await prisma.storefrontSection.findUnique({
+      where: { id },
+    });
+    if (!section || section.deletedAt) {
+      return sendError(reply, "Section not found", 404);
+    }
+    await assertStoreAccess(request.user!, section.storeId);
+    return sendSuccess(reply, section);
+  });
+
   fastify.post("/storefront", async (request, reply) => {
     const parsed = storefrontSectionSchema.safeParse(request.body);
     if (!parsed.success) return sendError(reply, formatZodError(parsed.error), 400);
+
+    const contentErr = validateStorefrontContent(parsed.data.type, parsed.data.content as any);
+    if (contentErr) return sendError(reply, contentErr, 400);
 
     await assertStoreAccess(request.user!, parsed.data.storeId);
 
@@ -976,7 +1083,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     const section = await prisma.storefrontSection.create({
       data: {
         storeId: parsed.data.storeId ?? null,
-        page: parsed.data.page ?? "home",
+        page: parsed.data.page,
         type: parsed.data.type as any,
         title: parsed.data.title ?? null,
         subtitle: parsed.data.subtitle ?? null,
@@ -1003,8 +1110,13 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     const { id } = request.params as { id: string };
     const body = request.body as Record<string, unknown>;
     const existing = await prisma.storefrontSection.findUnique({ where: { id } });
-    if (!existing) return sendError(reply, "Section not found", 404);
+    if (!existing || existing.deletedAt) return sendError(reply, "Section not found", 404);
     await assertStoreAccess(request.user!, existing.storeId);
+
+    const targetType = (body.type as string) || existing.type;
+    const targetContent = (body.content !== undefined ? body.content : (body.config !== undefined ? body.config : existing.content)) as Record<string, unknown>;
+    const contentErr = validateStorefrontContent(targetType, targetContent);
+    if (contentErr) return sendError(reply, contentErr, 400);
     const section = await prisma.storefrontSection.update({
       where: { id },
       data: {
@@ -1155,7 +1267,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
   // ║  INVENTORY                                                     ║
   // ╚═══════════════════════════════════════════════════════════════╝
 
-    fastify.get("/inventory", async (request, reply) => {
+  fastify.get("/inventory", async (request, reply) => {
     const query = request.query as Record<string, string>;
     const { skip, take } = parsePagination(query.skip, query.take, 100, query.page);
     const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
@@ -1168,7 +1280,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     const where: any = {
       variant: baseVariantWhere,
     };
-    
+
     if (query.search) {
       where.variant = {
         ...where.variant,
@@ -1231,7 +1343,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     });
   });
 
-    fastify.patch("/inventory/:variantId", async (request, reply) => {
+  fastify.patch("/inventory/:variantId", async (request, reply) => {
     const { variantId } = request.params as { variantId: string };
     const { quantity, type, note } = (request.body as { quantity?: number; type?: string; note?: string }) || {};
 
@@ -1251,12 +1363,12 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     try {
-      const inv = await prisma.inventory.findUnique({ 
+      const inv = await prisma.inventory.findUnique({
         where: { variantId },
         include: { variant: { include: { product: true } } }
       });
       if (!inv) return sendError(reply, "Inventory not found", 404);
-      
+
       await assertStoreAccess(request.user!, inv.variant.product.storeId);
 
       if (quantity < inv.reserved) {
@@ -1294,6 +1406,13 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
               url: `/admin/inventory?search=${encodeURIComponent(inv.variant.sku || "")}`,
             },
           });
+
+          await createStaffNotification(tx, {
+            storeIds: [inv.variant.product.storeId],
+            title: "Low Stock Alert",
+            body: `Stock for variant ${inv.variant.sku || inv.variant.product.name} has fallen to ${quantity} units (threshold: 10).`,
+            url: `/admin/inventory?search=${encodeURIComponent(inv.variant.sku || "")}`,
+          });
         }
 
         return result;
@@ -1326,7 +1445,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     if (allowedStoreIds) {
       where.order = { items: { some: { variant: { product: { storeId: { in: allowedStoreIds } } } } } };
     }
-    
+
     if (query.status) {
       if (!Object.values(OrderShipmentStatus).includes(query.status as OrderShipmentStatus)) {
         return sendError(
@@ -1381,7 +1500,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     const body = request.body as Record<string, unknown>;
 
     try {
-      const existing = await prisma.orderShipment.findUnique({ 
+      const existing = await prisma.orderShipment.findUnique({
         where: { id },
         include: { order: { include: { items: { include: { variant: { include: { product: true } } } } } } }
       });
@@ -1594,6 +1713,14 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch("/notifications/:id/read", async (request, reply) => {
     const { id } = request.params as { id: string };
+    const notification = await prisma.notificationHistory.findUnique({
+      where: { id },
+    });
+    if (!notification) return sendError(reply, "Notification not found", 404);
+    if (notification.userId !== request.user!.userId) {
+      return sendError(reply, "Forbidden: You cannot modify another user's notification", 403);
+    }
+
     await prisma.notificationHistory.update({
       where: { id },
       data: { isRead: true },
@@ -1613,7 +1740,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
   // ║  CUSTOMERS                                                     ║
   // ╚═══════════════════════════════════════════════════════════════╝
 
-    fastify.get("/customers", async (request, reply) => {
+  fastify.get("/customers", async (request, reply) => {
     const query = request.query as Record<string, string>;
     const { skip, take } = parsePagination(query.skip, query.take, 100, query.page);
     const allowedStoreIds = await getManagerStoreIds(request.user!.userId, request.user!.role);
@@ -1622,7 +1749,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     if (allowedStoreIds) {
       where.orders = { some: { items: { some: { variant: { product: { storeId: { in: allowedStoreIds } } } } } } };
     }
-    
+
     if (query.search) {
       where.OR = [
         { fullName: { contains: query.search, mode: "insensitive" } },
@@ -1822,6 +1949,7 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       // Total revenue (delivered/success only)
       prisma.order.aggregate({
         _sum: { totalAmount: true },
+        _count: { id: true },
         where: { status: { in: ["DELIVERED", "SUCCESS"] }, createdAt: { gte: since }, ...orderWhere },
       }),
 
@@ -1843,7 +1971,10 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
             JOIN "OrderItem" oi ON o.id = oi.order_id
             JOIN "ProductVariant" pv ON oi.variant_id = pv.id
             JOIN "Product" p ON pv.product_id = p.id
-            WHERE o.created_at >= ${since} AND p.store_id IN (${Prisma.join(allowedStoreIds)})
+            WHERE o.created_at >= ${since}
+              AND o.status IN ('DELIVERED', 'SUCCESS')
+              AND o.deleted_at IS NULL
+              AND p.store_id IN (${Prisma.join(allowedStoreIds)})
             GROUP BY DATE(o.created_at)
             ORDER BY day ASC`
         : prisma.$queryRaw<Array<{ day: string; revenue: number; orders: number }>>`
@@ -1852,17 +1983,26 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
                    COUNT(DISTINCT o.id)::int as orders
             FROM "Order" o
             WHERE o.created_at >= ${since}
+              AND o.status IN ('DELIVERED', 'SUCCESS')
+              AND o.deleted_at IS NULL
             GROUP BY DATE(o.created_at)
             ORDER BY day ASC`,
 
-      // Top products by order count
+      // Top products by revenue during the reporting period
       prisma.orderItem.groupBy({
         by: ["productName", "storeName"],
-        where: allowedStoreIds ? { variant: { product: { storeId: { in: allowedStoreIds } } } } : undefined,
+        where: {
+          order: {
+            createdAt: { gte: since },
+            status: { in: ["DELIVERED", "SUCCESS"] },
+            deletedAt: null,
+          },
+          ...(allowedStoreIds ? { variant: { product: { storeId: { in: allowedStoreIds } } } } : {}),
+        },
         _count: { id: true },
         _sum: { subtotal: true },
-        orderBy: { _count: { id: "desc" } },
-        take: 10,
+        orderBy: { _sum: { subtotal: "desc" } },
+        take: 5,
       }),
 
       // Revenue per store
@@ -1881,9 +2021,15 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       }),
     ]);
 
+    const revPaise = Number(totalRevenue._sum.totalAmount ?? 0);
+    const qualifyingCount = totalRevenue._count?.id ?? 0;
+    const aov = qualifyingCount > 0 ? Number((revPaise / qualifyingCount).toFixed(2)) : 0;
+
     return sendSuccess(reply, {
       period: { days: daysBack, since: since.toISOString() },
-      totalRevenue: totalRevenue._sum.totalAmount ?? 0,
+      totalRevenue: revPaise,
+      aov,
+      averageOrderValue: aov,
       ordersByStatus: ordersByStatus.map((g) => ({
         status: g.status,
         count: g._count.id,
@@ -1923,12 +2069,17 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     return sendSuccess(reply, user);
   });
 
-  fastify.put("/profile", async (request, reply) => {
+  const updateProfileHandler = async (request: any, reply: any) => {
     const body = request.body as { fullName?: string; avatar?: string; phone?: string };
+    if (body.fullName !== undefined) {
+      if (typeof body.fullName !== "string" || !body.fullName.trim()) {
+        return sendError(reply, "Full name cannot be empty", 400);
+      }
+    }
     const updated = await prisma.user.update({
       where: { id: request.user!.userId },
       data: {
-        ...(body.fullName !== undefined && { fullName: body.fullName }),
+        ...(body.fullName !== undefined && { fullName: body.fullName.trim() }),
         ...(body.avatar !== undefined && { avatar: body.avatar }),
         ...(body.phone !== undefined && { phone: body.phone }),
       },
@@ -1938,12 +2089,27 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       },
     });
     return sendSuccess(reply, updated);
-  });
+  };
 
-  fastify.put("/profile/password", async (request, reply) => {
-    const { currentPassword, newPassword } = request.body as { currentPassword: string; newPassword: string };
-    if (!currentPassword || !newPassword) return sendError(reply, "Both passwords are required", 400);
-    if (newPassword.length < 8) return sendError(reply, "Password must be at least 8 characters", 400);
+  fastify.put("/profile", updateProfileHandler);
+  fastify.patch("/profile", updateProfileHandler);
+
+  const changePasswordHandler = async (request: any, reply: any) => {
+    const { currentPassword, newPassword, confirmPassword } = (request.body as {
+      currentPassword?: string;
+      newPassword?: string;
+      confirmPassword?: string;
+    }) || {};
+
+    if (!currentPassword || !newPassword) {
+      return sendError(reply, "Both passwords are required", 400);
+    }
+    if (confirmPassword !== undefined && confirmPassword !== newPassword) {
+      return sendError(reply, "New password and confirmation password do not match", 400);
+    }
+    if (newPassword.length < 8) {
+      return sendError(reply, "Password must be at least 8 characters", 400);
+    }
 
     const user = await prisma.user.findUnique({ where: { id: request.user!.userId } });
     if (!user?.password) return sendError(reply, "Password not set", 400);
@@ -1956,7 +2122,12 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     await prisma.user.update({ where: { id: user.id }, data: { password: hashed } });
 
     return sendSuccess(reply, { message: "Password updated" });
-  });
+  };
+
+  fastify.put("/profile/password", changePasswordHandler);
+  fastify.post("/profile/password", changePasswordHandler);
+  fastify.post("/change-password", changePasswordHandler);
+  fastify.put("/change-password", changePasswordHandler);
 
   fastify.get("/notification-preferences", async (request, reply) => {
     let prefs = await prisma.notificationPreferences.findUnique({
@@ -1971,11 +2142,26 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.put("/notification-preferences", async (request, reply) => {
-    const body = request.body as Record<string, boolean>;
+    if (!request.body || typeof request.body !== "object" || Array.isArray(request.body)) {
+      return sendError(reply, "Invalid request body", 400);
+    }
+    const body = request.body as Record<string, unknown>;
+    const allowedFields = ["newOrders", "orderStatusChange", "lowStock", "promotions", "otherEvents"];
+    const updateData: Record<string, boolean> = {};
+
+    for (const [key, val] of Object.entries(body)) {
+      if (allowedFields.includes(key)) {
+        if (typeof val !== "boolean") {
+          return sendError(reply, `Field '${key}' must be a boolean; nested channel objects are not supported`, 400);
+        }
+        updateData[key] = val;
+      }
+    }
+
     const prefs = await prisma.notificationPreferences.upsert({
       where: { userId: request.user!.userId },
-      create: { userId: request.user!.userId, ...body },
-      update: body,
+      create: { userId: request.user!.userId, ...updateData },
+      update: updateData,
     });
     return sendSuccess(reply, prefs);
   });
@@ -1998,8 +2184,14 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete("/sessions/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
-    await prisma.userSession.deleteMany({
-      where: { id, userId: request.user!.userId },
+    const session = await prisma.userSession.findUnique({ where: { id } });
+    if (!session) return sendError(reply, "Session not found", 404);
+    if (session.userId !== request.user!.userId) {
+      return sendError(reply, "Forbidden: You cannot revoke another user's session", 403);
+    }
+
+    await prisma.userSession.delete({
+      where: { id },
     });
     return sendSuccess(reply, { message: "Session revoked" });
   });
