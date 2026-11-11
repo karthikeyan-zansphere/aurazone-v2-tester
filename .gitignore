@@ -7,6 +7,8 @@ node_modules
 
 # Local env files
 *.env
+.env
+.env.test
 .env.local
 .env.development.local
 .env.test.local
@@ -37,3 +39,9 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+
+# Test reports and outputs
+apps/automation/reports/
+apps/automation/allure-results/
+apps/automation/test-results/
+apps/automation/.token-cache.json
