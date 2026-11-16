@@ -149,10 +149,18 @@ export function Navbar() {
               </span>
             )}
           </Link>
-          <button onClick={() => useCartStore.getState().setIsOpen(true)} className="relative flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] transition-colors">
+          <button
+            data-testid="navbar-cart-btn"
+            aria-label="Shopping Cart"
+            onClick={() => useCartStore.getState().setIsOpen(true)}
+            className="relative flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] transition-colors"
+          >
             <ShoppingCart size={18} />
             {cartCount > 0 && (
-              <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-accent)] text-[9px] font-bold text-white">
+              <span
+                data-testid="navbar-cart-badge"
+                className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-accent)] text-[9px] font-bold text-white"
+              >
                 {cartCount > 9 ? "9+" : cartCount}
               </span>
             )}
@@ -162,6 +170,7 @@ export function Navbar() {
           {isAuthenticated ? (
             <div ref={userMenuRef} className="relative hidden md:block">
               <button
+                data-testid="user-menu-btn"
                 onClick={() => setUserMenuOpen((o) => !o)}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-accent)] text-white text-xs font-semibold hover:opacity-90 transition-opacity ml-1"
               >
@@ -169,6 +178,7 @@ export function Navbar() {
               </button>
               {userMenuOpen && (
                 <div
+                  data-testid="user-menu-dropdown"
                   className="absolute right-0 mt-2 w-52 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-[var(--shadow-lg)]"
                   style={{ animation: "dropdownIn 120ms ease-out both" }}
                 >
@@ -193,6 +203,7 @@ export function Navbar() {
                   ))}
                   <div className="border-t border-[var(--color-border)]">
                     <button
+                      data-testid="sign-out-btn"
                       onClick={handleLogout}
                       className="flex w-full items-center gap-2.5 px-3 py-2.5 text-sm text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] transition-colors"
                     >
@@ -206,6 +217,7 @@ export function Navbar() {
           ) : (
             <Link
               href="/profile"
+              data-testid="navbar-account-link"
               className="hidden md:flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] transition-colors"
               title="My Account"
               aria-label="My Account"
@@ -216,6 +228,7 @@ export function Navbar() {
 
           {/* Hamburger */}
           <button
+            data-testid="mobile-menu-btn"
             onClick={() => setMobileOpen(true)}
             className="flex md:hidden h-9 w-9 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] transition-colors"
             aria-label="Open menu"
@@ -227,7 +240,7 @@ export function Navbar() {
 
       {/* Mobile Drawer Overlay */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-[60] md:hidden">
+        <div data-testid="mobile-drawer" className="fixed inset-0 z-[60] md:hidden">
           {/* Backdrop */}
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
@@ -242,6 +255,7 @@ export function Navbar() {
             <div className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-4">
               <span className="text-base font-bold font-[var(--font-heading)]">Menu</span>
               <button
+                data-testid="mobile-menu-close-btn"
                 onClick={() => setMobileOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] transition-colors"
               >

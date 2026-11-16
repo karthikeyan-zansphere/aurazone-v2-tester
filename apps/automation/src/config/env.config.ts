@@ -53,11 +53,17 @@ export const envConfig = {
     newCommandTimeout: 60,
   },
 
-  // Sheet Fixtures Paths
+  // Sheet & Fixture Paths
   sheets: {
     suite800: path.resolve(__dirname, "../../fixtures/sheets/AuraZone_V2_Test_Suite_800.xlsx"),
     roleBasedApi: path.resolve(__dirname, "../../fixtures/sheets/AuraZone_V2_Role_Based_API_Test_Cases.xlsx"),
     databaseTesting: path.resolve(__dirname, "../../fixtures/sheets/AuraZone_V2_Database_Testing_Sheet.xlsx"),
+    automationSplit: path.resolve(__dirname, "../../fixtures/sheets/AuraZone_V2_Automation_Suite_Split.xlsx"),
+  },
+  testcases: {
+    customerSite: path.resolve(__dirname, "../../fixtures/testcases/customer-site-cases.json"),
+    adminPanel: path.resolve(__dirname, "../../fixtures/testcases/admin-panel-cases.json"),
+    shared: path.resolve(__dirname, "../../fixtures/testcases/shared-cases.json"),
   },
 };
 

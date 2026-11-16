@@ -3,5 +3,15 @@
   "version": "0.0.1",
   "private": true,
   "license": "MIT",
-  "publishConfig": { "access": "public" }
+  "publishConfig": { "access": "public" },
+  "files": [
+    "base.json",
+    "node.json",
+    "nextjs.json",
+    "react-library.json"
+  ],
+  "exports": {
+    "./*.json": "./*.json",
+    "./*": "./*"
+  }
 }

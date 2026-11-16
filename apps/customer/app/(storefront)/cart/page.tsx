@@ -141,7 +141,7 @@ export default function CartPage() {
 
   if (items.length === 0 && savedItems.length === 0) {
     return (
-      <div className="section-container py-16 text-center">
+      <div data-testid="empty-cart-state" className="section-container py-16 text-center">
         <ShoppingCart size={56} className="mx-auto text-[var(--color-text-tertiary)] mb-4" />
         <h1 className="text-xl font-bold text-[var(--color-text-primary)]">Your cart is empty</h1>
         <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
@@ -206,7 +206,7 @@ export default function CartPage() {
               const isItemUnavailable = item.isAvailable === false || Boolean(item.unavailableReason) || !item.variant?.product?.name;
 
               return (
-                <div key={item.id} className={`flex gap-4 rounded-xl border p-4 transition-shadow hover:shadow-sm ${isItemUnavailable ? "border-rose-300 bg-rose-50/40" : "border-[var(--color-border)] bg-[var(--color-bg-surface)]"}`}>
+                <div key={item.id} data-testid="cart-item" className={`flex gap-4 rounded-xl border p-4 transition-shadow hover:shadow-sm ${isItemUnavailable ? "border-rose-300 bg-rose-50/40" : "border-[var(--color-border)] bg-[var(--color-bg-surface)]"}`}>
                   {/* Image */}
                   <div className="h-20 w-20 shrink-0 rounded-lg bg-[var(--color-bg-muted)] overflow-hidden">
                     {imageUrl ? (
@@ -221,11 +221,12 @@ export default function CartPage() {
                     <div className="flex justify-between items-start gap-2">
                       <Link
                         href={`/product/${item.variant?.product?.slug ?? ""}`}
+                        data-testid="cart-item-title"
                         className="text-sm font-semibold text-[var(--color-text-primary)] hover:text-[var(--color-accent)] line-clamp-2"
                       >
                         {productName}
                       </Link>
-                      <span className="text-sm font-bold text-[var(--color-text-primary)] shrink-0">
+                      <span data-testid="cart-item-subtotal" className="text-sm font-bold text-[var(--color-text-primary)] shrink-0">
                         ₹{(unitPrice * item.quantity).toLocaleString()}
                       </span>
                     </div>
@@ -247,16 +248,18 @@ export default function CartPage() {
                     <div className="flex items-center justify-between mt-3 pt-2 border-t border-[var(--color-border)]/60">
                       <div className="flex items-center rounded-lg border border-[var(--color-border)] overflow-hidden bg-[var(--color-bg-base)]">
                         <button
+                          data-testid="cart-item-decrease"
                           onClick={() => updateQuantity(item.id, Math.max(1, item.quantity - 1))}
                           disabled={isItemMutating(item.id) || item.quantity <= 1}
                           className="flex h-8 w-8 items-center justify-center text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] transition-colors disabled:opacity-40"
                         >
                           <Minus size={12} />
                         </button>
-                        <span className="flex h-8 w-10 items-center justify-center text-xs font-semibold border-x border-[var(--color-border)]">
+                        <span data-testid="cart-item-quantity" className="flex h-8 w-10 items-center justify-center text-xs font-semibold border-x border-[var(--color-border)]">
                           {item.quantity}
                         </span>
                         <button
+                          data-testid="cart-item-increase"
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
                           disabled={isItemMutating(item.id) || item.quantity >= (item.variant?.inventory?.quantity ?? 999)}
                           className="flex h-8 w-8 items-center justify-center text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] transition-colors disabled:opacity-40"
@@ -279,6 +282,7 @@ export default function CartPage() {
                           Save for later
                         </button>
                         <button
+                          data-testid="cart-item-remove"
                           onClick={() => removeItem(item.id)}
                           disabled={isItemMutating(item.id)}
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--color-text-tertiary)] hover:bg-red-50 hover:text-red-500 transition-colors disabled:opacity-40"
@@ -392,7 +396,7 @@ export default function CartPage() {
             <div className="space-y-2.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-[var(--color-text-secondary)]">Subtotal ({itemCount} items)</span>
-                <span className="font-medium text-[var(--color-text-primary)]">₹{subtotal.toLocaleString()}</span>
+                <span data-testid="cart-subtotal" className="font-medium text-[var(--color-text-primary)]">₹{subtotal.toLocaleString()}</span>
               </div>
               {appliedCoupon && (
                 <div className="flex justify-between text-emerald-600 font-medium">
@@ -412,7 +416,7 @@ export default function CartPage() {
 
             <div className="mt-4 pt-4 border-t border-[var(--color-border)] flex justify-between text-base font-bold text-[var(--color-text-primary)]">
               <span>Total Amount</span>
-              <span>₹{total.toLocaleString()}</span>
+              <span data-testid="cart-total">₹{total.toLocaleString()}</span>
             </div>
 
             {subtotal < 499 && (
@@ -437,6 +441,7 @@ export default function CartPage() {
             ) : (
               <Link
                 href="/checkout"
+                data-testid="checkout-btn"
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] py-3.5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)] transition-all shadow-md active:scale-[0.99]"
               >
                 Proceed to Checkout <ArrowRight size={16} />

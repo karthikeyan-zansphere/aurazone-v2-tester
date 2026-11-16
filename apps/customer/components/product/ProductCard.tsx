@@ -174,10 +174,10 @@ export function ProductCard({ product, viewMode = "grid" }: ProductCardProps) {
   // Standard Grid View Layout
   return (
     <>
-      <div className="product-card group relative flex flex-col justify-between">
+      <div className="product-card group relative flex flex-col justify-between" data-testid="product-card">
         {/* Image & Quick Action Overlay */}
         <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[var(--color-bg-muted)]">
-          <Link href={`/product/${product.slug}`} className="block h-full w-full">
+          <Link href={`/product/${product.slug}`} className="block h-full w-full" data-testid="product-image-link">
             {imageUrl ? (
               <img
                 src={imageUrl}
@@ -248,14 +248,14 @@ export function ProductCard({ product, viewMode = "grid" }: ProductCardProps) {
             </p>
           ) : null}
 
-          <Link href={`/product/${product.slug}`} className="block">
-            <h3 className="text-sm font-medium text-[var(--color-text-primary)] hover:text-[var(--color-accent)] transition-colors line-clamp-2 leading-snug">
+          <Link href={`/product/${product.slug}`} className="block" data-testid="product-link">
+            <h3 className="text-sm font-medium text-[var(--color-text-primary)] hover:text-[var(--color-accent)] transition-colors line-clamp-2 leading-snug" data-testid="product-name">
               {product.name}
             </h3>
           </Link>
 
           <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-            <span className="text-sm font-bold text-[var(--color-text-primary)]">
+            <span className="text-sm font-bold text-[var(--color-text-primary)]" data-testid="product-price">
               {"\u20B9"}{price.toLocaleString()}
             </span>
             <span className="text-[10px] text-[var(--color-text-tertiary)] font-normal">

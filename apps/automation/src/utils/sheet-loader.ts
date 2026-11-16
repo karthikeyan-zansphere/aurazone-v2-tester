@@ -48,6 +48,28 @@ export interface DatabaseTestCase {
   priority: string;
 }
 
+export interface AutomationSplitTestCase {
+  id: string;
+  title: string;
+  module: string;
+  subModule: string;
+  testType: string;
+  priority: string;
+  automationStatus: string;
+  automationType: string;
+  automationPriority: string;
+  suggestedTool: string;
+  preconditions: string;
+  testData: string;
+  testSteps: string;
+  expectedResult: string;
+  requirementId: string;
+  automationRationale: string;
+  assignmentReason: string;
+  masterRow: number | string;
+  sourceRemarks?: string;
+}
+
 const cache = new Map<string, any>();
 
 /**
@@ -78,20 +100,16 @@ export function loadRoleBasedCases(sheetName: string): RoleBasedTestCase[] {
     const id = row["Test Case ID"] || row["TC ID"] || "";
     if (!id || typeof id !== "string" || !id.startsWith("API-")) continue;
 
-    const rawStatus = String(row["Expected Status"] || "200").trim();
-    const parsedStatus = parseInt(rawStatus.split(/[\s/]/)[0], 10) || 200;
-
-    const rawMethod = String(row["HTTP Method"] || "GET").trim().toUpperCase();
-    const method = ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(rawMethod)
-      ? (rawMethod as RoleBasedTestCase["method"])
-      : "GET";
-
-    let endpoint = String(row["Endpoint (assumed)"] || row["Endpoint"] || "/api/v1").trim();
-    if (endpoint.startsWith("https://") || endpoint.startsWith("http://")) {
-      try {
-        endpoint = new URL(endpoint).pathname;
-      } catch {}
+    let method = (row["HTTP Method"] || "GET").toUpperCase().trim() as RoleBasedTestCase["method"];
+    if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+      method = "GET";
     }
+
+    let endpoint = (row["Endpoint"] || "/").trim();
+    if (!endpoint.startsWith("/")) endpoint = `/${endpoint}`;
+
+    const expectedStatusStr = String(row["Expected HTTP Status"] || "200").trim();
+    const parsedStatus = parseInt(expectedStatusStr, 10) || 200;
 
     cases.push({
       id,
@@ -176,7 +194,7 @@ export function loadDatabaseCases(): DatabaseTestCase[] {
   }
 
   const wb = xlsx.readFile(filePath);
-  const sheetName = wb.SheetNames.find((n) => n.includes("DB Test") || n.includes("Cases")) || wb.SheetNames[0];
+  const sheetName = wb.SheetNames.find((n: string) => n.includes("DB Test") || n.includes("Cases")) || wb.SheetNames[0];
   const sheet = wb.Sheets[sheetName];
   if (!sheet) return [];
 
@@ -201,4 +219,114 @@ export function loadDatabaseCases(): DatabaseTestCase[] {
 
   cache.set(cacheKey, cases);
   return cases;
+}
+
+function parseSplitRows(rows: any[]): AutomationSplitTestCase[] {
+  return rows
+    .filter((r) => r["Test Case ID"])
+    .map((r) => ({
+      id: r["Test Case ID"],
+      title: r["Test Case Title"] || "",
+      module: r["Module"] || "",
+      subModule: r["Sub Module"] || "",
+      testType: r["Test Type"] || "",
+      priority: r["Priority"] || "Medium",
+      automationStatus: r["Automation Status"] || "Yes",
+      automationType: r["Automation Type"] || "UI functional",
+      automationPriority: r["Automation Priority"] || "Medium",
+      suggestedTool: r["Suggested Tool"] || "Playwright",
+      preconditions: r["Preconditions"] || "",
+      testData: r["Test Data"] || "",
+      testSteps: r["Test Steps"] || "",
+      expectedResult: r["Expected Result"] || "",
+      requirementId: r["Requirement ID"] || "",
+      automationRationale: r["Automation Rationale"] || "",
+      assignmentReason: r["Assignment Reason"] || "",
+      masterRow: r["Master Row"] || "",
+      sourceRemarks: r["Source Remarks"] || "",
+    }));
+}
+
+/**
+ * Loads the 216 Customer Site Test Cases from split sheet / JSON fixture
+ */
+export function loadCustomerSiteCases(): AutomationSplitTestCase[] {
+  const cacheKey = "split_customer_site";
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
+
+  if (fs.existsSync(envConfig.testcases.customerSite)) {
+    const raw = JSON.parse(fs.readFileSync(envConfig.testcases.customerSite, "utf8"));
+    const parsed = parseSplitRows(raw);
+    cache.set(cacheKey, parsed);
+    return parsed;
+  }
+
+  if (fs.existsSync(envConfig.sheets.automationSplit)) {
+    const wb = xlsx.readFile(envConfig.sheets.automationSplit);
+    const ws = wb.Sheets["Customer Site"];
+    if (ws) {
+      const rows = xlsx.utils.sheet_to_json(ws, { defval: "" });
+      const parsed = parseSplitRows(rows);
+      cache.set(cacheKey, parsed);
+      return parsed;
+    }
+  }
+
+  return [];
+}
+
+/**
+ * Loads the 135 Admin Panel Test Cases from split sheet / JSON fixture
+ */
+export function loadAdminPanelCases(): AutomationSplitTestCase[] {
+  const cacheKey = "split_admin_panel";
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
+
+  if (fs.existsSync(envConfig.testcases.adminPanel)) {
+    const raw = JSON.parse(fs.readFileSync(envConfig.testcases.adminPanel, "utf8"));
+    const parsed = parseSplitRows(raw);
+    cache.set(cacheKey, parsed);
+    return parsed;
+  }
+
+  if (fs.existsSync(envConfig.sheets.automationSplit)) {
+    const wb = xlsx.readFile(envConfig.sheets.automationSplit);
+    const ws = wb.Sheets["Admin Panel"];
+    if (ws) {
+      const rows = xlsx.utils.sheet_to_json(ws, { defval: "" });
+      const parsed = parseSplitRows(rows);
+      cache.set(cacheKey, parsed);
+      return parsed;
+    }
+  }
+
+  return [];
+}
+
+/**
+ * Loads the 286 Shared & Cross-Site Test Cases from split sheet / JSON fixture
+ */
+export function loadSharedCases(): AutomationSplitTestCase[] {
+  const cacheKey = "split_shared";
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
+
+  if (fs.existsSync(envConfig.testcases.shared)) {
+    const raw = JSON.parse(fs.readFileSync(envConfig.testcases.shared, "utf8"));
+    const parsed = parseSplitRows(raw);
+    cache.set(cacheKey, parsed);
+    return parsed;
+  }
+
+  if (fs.existsSync(envConfig.sheets.automationSplit)) {
+    const wb = xlsx.readFile(envConfig.sheets.automationSplit);
+    const ws = wb.Sheets["Shared & Cross-Site"];
+    if (ws) {
+      const rows = xlsx.utils.sheet_to_json(ws, { defval: "" });
+      const parsed = parseSplitRows(rows);
+      cache.set(cacheKey, parsed);
+      return parsed;
+    }
+  }
+
+  return [];
 }

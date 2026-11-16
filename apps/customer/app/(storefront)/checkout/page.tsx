@@ -349,8 +349,8 @@ export default function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <div className="section-container py-16 text-center">
-        <p className="text-lg font-semibold text-[var(--color-text-primary)]">Your cart is empty</p>
+      <div className="section-container py-16 text-center" data-testid="empty-cart-checkout">
+        <p className="text-lg font-semibold text-[var(--color-text-primary)]" data-testid="empty-cart-msg">Your cart is empty</p>
         <Link href="/products" className="mt-4 inline-flex rounded-xl bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white">
           Continue Shopping
         </Link>
@@ -446,6 +446,7 @@ export default function CheckoutPage() {
                   <label className="text-xs font-semibold text-[var(--color-text-secondary)]">Email Address</label>
                   <input
                     type="email"
+                    data-testid="checkout-guest-email-input"
                     value={guestEmail}
                     maxLength={100}
                     onChange={e => {
@@ -484,6 +485,7 @@ export default function CheckoutPage() {
                   <div className="sm:col-span-2">
                     <input
                       type="text"
+                      data-testid="checkout-name-input"
                       placeholder="Full Name"
                       maxLength={70}
                       value={addressForm.name}
@@ -492,12 +494,13 @@ export default function CheckoutPage() {
                       className={`w-full rounded-lg border p-2.5 text-sm ${addressErrors.name ? "border-rose-400 ring-1 ring-rose-200" : "border-[var(--color-border)]"}`}
                       required
                     />
-                    {addressErrors.name && <p className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.name}</p>}
+                    {addressErrors.name && <p data-testid="error-name" className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.name}</p>}
                   </div>
 
                   <div className="sm:col-span-2">
                     <input
                       type="tel"
+                      data-testid="checkout-phone-input"
                       placeholder="Phone Number (10 digits)"
                       maxLength={13}
                       value={addressForm.phone}
@@ -506,12 +509,13 @@ export default function CheckoutPage() {
                       className={`w-full rounded-lg border p-2.5 text-sm ${addressErrors.phone ? "border-rose-400 ring-1 ring-rose-200" : "border-[var(--color-border)]"}`}
                       required
                     />
-                    {addressErrors.phone && <p className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.phone}</p>}
+                    {addressErrors.phone && <p data-testid="error-phone" className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.phone}</p>}
                   </div>
 
                   <div className="sm:col-span-2">
                     <input
                       type="text"
+                      data-testid="checkout-address1-input"
                       placeholder="Address Line 1"
                       maxLength={120}
                       value={addressForm.addressLine1}
@@ -520,12 +524,13 @@ export default function CheckoutPage() {
                       className={`w-full rounded-lg border p-2.5 text-sm ${addressErrors.addressLine1 ? "border-rose-400 ring-1 ring-rose-200" : "border-[var(--color-border)]"}`}
                       required
                     />
-                    {addressErrors.addressLine1 && <p className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.addressLine1}</p>}
+                    {addressErrors.addressLine1 && <p data-testid="error-addressLine1" className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.addressLine1}</p>}
                   </div>
 
                   <div className="sm:col-span-2">
                     <input
                       type="text"
+                      data-testid="checkout-address2-input"
                       placeholder="Address Line 2 (Optional)"
                       maxLength={120}
                       value={addressForm.addressLine2}
@@ -533,12 +538,13 @@ export default function CheckoutPage() {
                       onBlur={() => handleFieldBlur("addressLine2")}
                       className={`w-full rounded-lg border p-2.5 text-sm ${addressErrors.addressLine2 ? "border-rose-400 ring-1 ring-rose-200" : "border-[var(--color-border)]"}`}
                     />
-                    {addressErrors.addressLine2 && <p className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.addressLine2}</p>}
+                    {addressErrors.addressLine2 && <p data-testid="error-addressLine2" className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.addressLine2}</p>}
                   </div>
 
                   <div className="col-span-1">
                     <input
                       type="text"
+                      data-testid="checkout-city-input"
                       placeholder="City"
                       maxLength={50}
                       value={addressForm.city}
@@ -547,12 +553,13 @@ export default function CheckoutPage() {
                       className={`w-full rounded-lg border p-2.5 text-sm ${addressErrors.city ? "border-rose-400 ring-1 ring-rose-200" : "border-[var(--color-border)]"}`}
                       required
                     />
-                    {addressErrors.city && <p className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.city}</p>}
+                    {addressErrors.city && <p data-testid="error-city" className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.city}</p>}
                   </div>
 
                   <div className="col-span-1">
                     <input
                       type="text"
+                      data-testid="checkout-state-input"
                       placeholder="State"
                       maxLength={50}
                       value={addressForm.state}
@@ -561,12 +568,13 @@ export default function CheckoutPage() {
                       className={`w-full rounded-lg border p-2.5 text-sm ${addressErrors.state ? "border-rose-400 ring-1 ring-rose-200" : "border-[var(--color-border)]"}`}
                       required
                     />
-                    {addressErrors.state && <p className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.state}</p>}
+                    {addressErrors.state && <p data-testid="error-state" className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.state}</p>}
                   </div>
 
                   <div className="col-span-1">
                     <input
                       type="text"
+                      data-testid="checkout-postal-input"
                       inputMode="numeric"
                       placeholder="PIN Code (6 digits)"
                       maxLength={6}
@@ -576,7 +584,7 @@ export default function CheckoutPage() {
                       className={`w-full rounded-lg border p-2.5 text-sm ${addressErrors.postalCode ? "border-rose-400 ring-1 ring-rose-200" : "border-[var(--color-border)]"}`}
                       required
                     />
-                    {addressErrors.postalCode && <p className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.postalCode}</p>}
+                    {addressErrors.postalCode && <p data-testid="error-postalCode" className="text-xs text-rose-600 mt-1 font-medium">{addressErrors.postalCode}</p>}
                   </div>
 
                   <div className="col-span-1">
@@ -674,6 +682,7 @@ export default function CheckoutPage() {
                   { value: "RAZORPAY", label: "Online Payment", desc: "UPI, Cards, Net Banking" },
                 ].map(({ value, label, desc }) => (
                   <button key={value} onClick={() => setPaymentMethod(value)}
+                    data-testid={`payment-method-${value.toLowerCase()}`}
                     className={`w-full text-left rounded-lg border p-3 transition-colors ${
                       paymentMethod === value
                         ? "border-[var(--color-accent)] bg-[var(--color-accent-light)]"
@@ -772,7 +781,7 @@ export default function CheckoutPage() {
               <div className="space-y-2 text-sm border-t border-[var(--color-border)] pt-4">
                 <div className="flex justify-between">
                   <span className="text-[var(--color-text-secondary)]">Subtotal</span>
-                  <span className="font-medium">{"\u20B9"}{subtotal.toLocaleString()}</span>
+                  <span data-testid="checkout-subtotal" className="font-medium">{"\u20B9"}{subtotal.toLocaleString()}</span>
                 </div>
                 {appliedCoupon && discount > 0 && (
                   <div className="flex justify-between text-emerald-600 font-medium">
@@ -792,7 +801,7 @@ export default function CheckoutPage() {
                 </div>
                 <div className="pt-3 mt-3 border-t border-[var(--color-border)] flex justify-between text-base font-bold">
                   <span>Total</span>
-                  <span>{"\u20B9"}{total.toLocaleString()}</span>
+                  <span data-testid="checkout-total">{"\u20B9"}{total.toLocaleString()}</span>
                 </div>
               </div>
 
@@ -805,6 +814,7 @@ export default function CheckoutPage() {
 
               <button
                 onClick={handlePlaceOrder}
+                data-testid="checkout-place-order-btn"
                 disabled={!canPlaceOrder || isProcessing}
                 className="w-full mt-6 flex items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] py-4 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
               >

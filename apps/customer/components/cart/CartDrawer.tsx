@@ -33,6 +33,7 @@ export function CartDrawer() {
 
       {/* Drawer */}
       <div 
+        data-testid="cart-drawer"
         className="relative flex h-full w-full max-w-md flex-col bg-[var(--color-bg-surface)] shadow-[var(--shadow-xl)]"
         style={{ animation: "slideInRight 300ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
       >

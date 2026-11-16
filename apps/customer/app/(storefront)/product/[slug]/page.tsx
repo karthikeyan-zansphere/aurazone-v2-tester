@@ -395,7 +395,7 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            <h1 className="text-2xl md:text-3xl font-bold text-[var(--color-text-primary)] leading-tight">
+            <h1 data-testid="product-title" className="text-2xl md:text-3xl font-bold text-[var(--color-text-primary)] leading-tight">
               {product.name}
             </h1>
           </div>
@@ -458,7 +458,7 @@ export default function ProductDetailPage() {
                 <div className="flex items-baseline gap-3 flex-wrap">
                   {isCouponApplicableToThisProduct && couponDiscountOnThisProduct > 0 ? (
                     <>
-                      <span className="text-3xl font-extrabold text-emerald-600">
+                      <span data-testid="product-price" className="text-3xl font-extrabold text-emerald-600">
                         ₹{adjustedPrice.toLocaleString()}
                       </span>
                       <span className="text-lg text-[var(--color-text-tertiary)] line-through">
@@ -470,7 +470,7 @@ export default function ProductDetailPage() {
                     </>
                   ) : (
                     <>
-                      <span className="text-3xl font-extrabold text-[var(--color-text-primary)]">
+                      <span data-testid="product-price" className="text-3xl font-extrabold text-[var(--color-text-primary)]">
                         ₹{price.toLocaleString()}
                       </span>
                       {comparePrice && (
@@ -706,7 +706,7 @@ export default function ProductDetailPage() {
           )}
 
           {/* Stock Availability */}
-          <div className="text-sm">
+          <div data-testid="stock-status" className="text-sm">
             {isAvailable && stock > 0 ? (
               <span className="text-emerald-600 font-semibold flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -723,15 +723,17 @@ export default function ProductDetailPage() {
           <div className="flex items-center gap-3 pt-2 flex-wrap sm:flex-nowrap">
             <div className="flex items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] overflow-hidden">
               <button
+                data-testid="quantity-decrease"
                 onClick={() => setQuantity(Math.max(1, quantity - 1))}
                 className="flex h-11 w-11 items-center justify-center text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] transition-colors"
               >
                 <Minus size={16} />
               </button>
-              <span className="flex h-11 w-12 items-center justify-center text-sm font-bold text-[var(--color-text-primary)] border-x border-[var(--color-border)]">
+              <span data-testid="quantity-value" className="flex h-11 w-12 items-center justify-center text-sm font-bold text-[var(--color-text-primary)] border-x border-[var(--color-border)]">
                 {quantity}
               </span>
               <button
+                data-testid="quantity-increase"
                 onClick={() => setQuantity(Math.min(stock, quantity + 1))}
                 disabled={quantity >= stock}
                 className="flex h-11 w-11 items-center justify-center text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)] transition-colors disabled:opacity-40"
@@ -741,6 +743,7 @@ export default function ProductDetailPage() {
             </div>
 
             <button
+              data-testid="add-to-cart-btn"
               onClick={handleAddToCart}
               disabled={stock === 0 || isAdding || isBuyingNow}
               className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-sm font-semibold transition-all ${addedToCart

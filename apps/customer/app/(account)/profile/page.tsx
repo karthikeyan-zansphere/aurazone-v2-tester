@@ -661,6 +661,7 @@ function AuthenticatedProfileView({ user }: { user: any }) {
             </label>
             <input
               type="text"
+              data-testid="profile-name-input"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Enter your full name"
@@ -674,6 +675,7 @@ function AuthenticatedProfileView({ user }: { user: any }) {
             </label>
             <input
               type="tel"
+              data-testid="profile-phone-input"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+91 98765 43210"
@@ -688,6 +690,7 @@ function AuthenticatedProfileView({ user }: { user: any }) {
           </label>
           <input
             type="email"
+            data-testid="profile-email-input"
             value={user?.email ?? ""}
             disabled
             className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-muted)] px-3.5 py-2.5 text-sm text-[var(--color-text-tertiary)] cursor-not-allowed"
@@ -698,14 +701,14 @@ function AuthenticatedProfileView({ user }: { user: any }) {
         </div>
 
         {profileError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600">
+          <div data-testid="profile-error-msg" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600">
             {profileError}
           </div>
         )}
 
         <div className="flex items-center justify-between pt-2">
           {profileSaved ? (
-            <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
+            <span data-testid="profile-success-msg" className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
               <Check size={14} /> Profile details saved successfully!
             </span>
           ) : (
@@ -713,6 +716,7 @@ function AuthenticatedProfileView({ user }: { user: any }) {
           )}
 
           <button
+            data-testid="profile-save-btn"
             onClick={handleSaveProfile}
             disabled={savingProfile}
             className="rounded-xl bg-[var(--color-primary)] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)] transition-all disabled:opacity-50 shadow-sm"

@@ -70,7 +70,7 @@ export default function OrderDetailPage() {
 
   if (!order) {
     return (
-      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-8 text-center space-y-3">
+      <div data-testid="order-not-found" className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-8 text-center space-y-3">
         <AlertCircle size={32} className="mx-auto text-[var(--color-text-tertiary)]" />
         <h2 className="text-base font-bold text-[var(--color-text-primary)]">Order not found</h2>
         <p className="text-xs text-[var(--color-text-secondary)]">
@@ -133,10 +133,11 @@ export default function OrderDetailPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-[var(--color-border)]">
           <div>
             <div className="flex items-center gap-3">
-              <h2 className="text-xl font-bold text-[var(--color-text-primary)] font-mono">
+              <h2 data-testid="order-detail-number" className="text-xl font-bold text-[var(--color-text-primary)] font-mono">
                 {order.orderNumber}
               </h2>
               <span
+                data-testid="order-detail-status"
                 className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${statusMeta.badgeClass}`}
               >
                 {statusMeta.badgeLabel}
@@ -159,7 +160,7 @@ export default function OrderDetailPage() {
 
           <div className="text-left sm:text-right">
             <p className="text-xs text-[var(--color-text-tertiary)]">Total Amount (Incl. GST)</p>
-            <p className="text-2xl font-black text-[var(--color-text-primary)]">
+            <p data-testid="order-detail-total" className="text-2xl font-black text-[var(--color-text-primary)]">
               ₹{formatCurrency(gst.totalAmount)}
             </p>
             <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">

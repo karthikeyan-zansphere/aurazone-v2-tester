@@ -107,9 +107,10 @@ function ProductsContent() {
   const totalPages = Math.ceil(total / pageSize);
 
   // Sync state to URL without full refresh
-  const syncToUrl = (newPage = page) => {
+  const syncToUrl = (newPage = page, searchOverride?: string) => {
+    const activeSearch = searchOverride !== undefined ? searchOverride : search;
     const params = new URLSearchParams();
-    if (search) params.set("search", search);
+    if (activeSearch) params.set("search", activeSearch);
     if (storeId) params.set("storeId", storeId);
     if (categoryId) params.set("categoryId", categoryId);
     if (brand) params.set("brand", brand);
@@ -123,10 +124,13 @@ function ProductsContent() {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const rawVal = (e.currentTarget.querySelector("input") as HTMLInputElement)?.value ?? search;
+    const inputVal = rawVal.trim();
+    setSearch(inputVal);
     setPage(1);
-    syncToUrl(1);
+    syncToUrl(1, inputVal);
   };
 
   const handleClearFilters = () => {
@@ -333,6 +337,8 @@ function ProductsContent() {
           <Search size={16} className="text-[var(--color-text-tertiary)]" />
           <input
             type="text"
+            name="search"
+            data-testid="search-input"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, brand, tag, or description..."

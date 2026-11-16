@@ -32,10 +32,10 @@ export default function OrderConfirmationPage() {
       <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 mx-auto mb-4">
         <CheckCircle size={32} className="text-emerald-600" />
       </div>
-      <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">Order Placed!</h1>
+      <h1 data-testid="order-confirmation-title" className="text-2xl font-bold text-[var(--color-text-primary)]">Order Placed!</h1>
       <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
         Thank you for your order. Your order number is{" "}
-        <span className="font-mono font-semibold text-[var(--color-text-primary)]">{order?.orderNumber ?? orderId}</span>
+        <span data-testid="order-confirmation-number" className="font-mono font-semibold text-[var(--color-text-primary)]">{order?.orderNumber ?? orderId}</span>
       </p>
 
       {order && (
@@ -57,7 +57,7 @@ export default function OrderConfirmationPage() {
           </div>
           <div className="mt-4 pt-4 border-t border-[var(--color-border)] flex justify-between font-bold">
             <span>Total</span>
-            <span>{"\u20B9"}{Number(order.totalAmount).toLocaleString()}</span>
+            <span data-testid="order-confirmation-total">{"\u20B9"}{Number(order.totalAmount).toLocaleString()}</span>
           </div>
         </div>
       )}

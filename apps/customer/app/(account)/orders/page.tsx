@@ -98,7 +98,7 @@ export default function OrdersPage() {
             ))}
           </div>
         ) : orders.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] py-12 px-4 text-center">
+          <div data-testid="order-history-empty" className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg-surface)] py-12 px-4 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-bg-muted)] text-[var(--color-text-tertiary)] mx-auto mb-3">
               <ShoppingCart size={28} />
             </div>
@@ -122,15 +122,17 @@ export default function OrdersPage() {
               return (
               <div
                 key={order.id}
+                data-testid="order-history-card"
                 className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-5 shadow-sm hover:border-[var(--color-accent)] transition-all"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]">
                   <div>
                     <div className="flex items-center gap-2.5">
-                      <span className="text-sm font-mono font-bold text-[var(--color-text-primary)]">
+                      <span data-testid="order-number" className="text-sm font-mono font-bold text-[var(--color-text-primary)]">
                         {order.orderNumber}
                       </span>
                       <span
+                        data-testid="order-status-badge"
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusMeta.badgeClass}`}
                       >
                         {statusMeta.badgeLabel}
@@ -150,7 +152,7 @@ export default function OrdersPage() {
                   </div>
 
                   <div className="text-left sm:text-right">
-                    <span className="text-base font-black text-[var(--color-text-primary)]">
+                    <span data-testid="order-total" className="text-base font-black text-[var(--color-text-primary)]">
                       ₹{Number(order.totalAmount).toLocaleString()}
                     </span>
                   </div>
@@ -159,6 +161,7 @@ export default function OrdersPage() {
                 <div className="flex items-center justify-between pt-3 gap-2">
                   <Link
                     href={`/orders/${order.id}`}
+                    data-testid="view-order-details-link"
                     className="text-xs font-semibold text-[var(--color-text-primary)] hover:text-[var(--color-accent)] transition-colors inline-flex items-center gap-1"
                   >
                     View Order Details <ChevronRight size={14} />
