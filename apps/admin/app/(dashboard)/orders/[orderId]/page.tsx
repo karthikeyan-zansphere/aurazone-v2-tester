@@ -108,7 +108,7 @@ export default function OrderDetailPage() {
       </div>
 
       {transitionError && (
-        <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 text-xs flex items-center gap-2">
+        <div data-testid="order-transition-error" className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 text-xs flex items-center gap-2">
           <AlertCircle size={16} /> {transitionError}
         </div>
       )}
@@ -118,8 +118,8 @@ export default function OrderDetailPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold text-[var(--color-text-primary)]">{order.orderNumber}</h1>
-              <span className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-semibold ${
+              <h1 data-testid="order-detail-number" className="text-xl font-bold text-[var(--color-text-primary)]">{order.orderNumber}</h1>
+              <span data-testid="order-detail-status" className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-semibold ${
                 STATUS_COLORS[order.status] ?? "bg-gray-100"
               }`}>
                 {order.status}
@@ -135,9 +135,12 @@ export default function OrderDetailPage() {
                 day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
               })}
             </p>
-            {order.user && (
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                Customer: <strong>{order.user.fullName ?? order.user.email}</strong>
+            {(order.user || order.customerName || order.customerEmail) && (
+              <p data-testid="order-customer-info" className="text-sm text-[var(--color-text-secondary)] mt-1">
+                Customer: <strong>{order.user?.fullName ?? order.customerName ?? order.user?.email ?? order.customerEmail}</strong>
+                {(order.user?.email || order.customerEmail) && (
+                  <span className="text-xs text-[var(--color-text-tertiary)] ml-2">({order.user?.email ?? order.customerEmail})</span>
+                )}
               </p>
             )}
           </div>
@@ -145,6 +148,7 @@ export default function OrderDetailPage() {
           <div className="flex items-center gap-2">
             <span className="text-xs text-[var(--color-text-secondary)] font-medium">State Machine Transition:</span>
             <select
+              data-testid="order-detail-status-select"
               value={order.status}
               disabled={isTerminal || updateStatusMutation.isPending}
               onChange={(e) => handleStatusChange(e.target.value)}
@@ -208,7 +212,7 @@ export default function OrderDetailPage() {
               </span>
               <div className="text-right">
                 <p className="text-xs text-[var(--color-text-tertiary)]">Grand Total</p>
-                <p className="text-lg font-bold text-[var(--color-text-primary)]">
+                <p data-testid="order-detail-total" className="text-lg font-bold text-[var(--color-text-primary)]">
                   ₹{Number(order.totalAmount).toLocaleString()}
                 </p>
               </div>

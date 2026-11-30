@@ -33,8 +33,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  // if (user.role !== "SUPER_ADMIN" && user.role !== "STORE_MANAGER") {
-  if (user.role !== "SUPER_ADMIN") {
+  if (user.role !== "SUPER_ADMIN" && user.role !== "STORE_MANAGER") {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-[var(--color-bg-base)] p-4 text-center">
         <div className="flex max-w-md flex-col items-center gap-6 rounded-2xl border border-red-500/20 bg-red-500/10 p-8 shadow-xl">

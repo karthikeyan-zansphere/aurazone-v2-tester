@@ -44,22 +44,34 @@ export const test = baseTest.extend<AuraZoneFixtures>({
   },
 
   mockCustomerSite: [
-    async ({ page }, use) => {
+    async ({ page }, use, testInfo) => {
+      const isAdmin = testInfo.file.includes("admin");
       const setup = async (options?: MockOptions) => {
-        await NetworkMockHelper.mockCustomerSite(page, options);
+        if (!isAdmin) {
+          await NetworkMockHelper.mockCustomerSite(page, options);
+        }
       };
-      await setup();
+      if (!isAdmin) {
+        await setup();
+      }
       await use(setup);
     },
     { auto: true },
   ],
 
-  mockAdminPanel: async ({ page }, use) => {
-    const setup = async (options?: MockOptions) => {
-      await NetworkMockHelper.mockAdminPanel(page, options);
-    };
-    await use(setup);
-  },
+  mockAdminPanel: [
+    async ({ page }, use, testInfo) => {
+      const isAdmin = testInfo.file.includes("admin");
+      const setup = async (options?: MockOptions) => {
+        await NetworkMockHelper.mockAdminPanel(page, options);
+      };
+      if (isAdmin) {
+        await setup();
+      }
+      await use(setup);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };

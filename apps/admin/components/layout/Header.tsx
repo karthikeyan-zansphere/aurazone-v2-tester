@@ -79,7 +79,7 @@ export function Header() {
           {/* User Menu */}
           <MenuDropdown
             trigger={
-              <div className="flex items-center gap-2 rounded-[var(--radius-md)] hover:bg-[var(--color-bg-base)] px-2 py-1 transition-colors cursor-pointer">
+              <div data-testid="admin-user-menu" className="flex items-center gap-2 rounded-[var(--radius-md)] hover:bg-[var(--color-bg-base)] px-2 py-1 transition-colors cursor-pointer">
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-accent)] text-white text-xs font-semibold">
                   {initials}
                 </div>

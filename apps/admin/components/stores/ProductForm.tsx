@@ -264,6 +264,11 @@ export default function ProductForm({
       return;
     }
 
+    if (form.name.trim().length > 255) {
+      setValidationError("Product Name must be at most 255 characters.");
+      return;
+    }
+
     if (!form.categoryId) {
       setValidationError("Please select a Category.");
       return;
@@ -469,14 +474,14 @@ export default function ProductForm({
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} data-testid="product-form" className="space-y-5">
         {/* ─── Basic Info ─────────────────────────── */}
         <div className="rounded-lg border border-[var(--color-border)] p-4 space-y-3">
           <p className="text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-wide">Basic Information</p>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="form-label">Product Name <span className="text-[var(--color-danger)]">*</span></label>
-              <input type="text" className={`form-input ${isNameError ? 'border-[var(--color-danger)] focus:ring-[var(--color-danger)]' : ''}`} required value={form.name}
+              <input type="text" data-testid="product-name-input" className={`form-input ${isNameError ? 'border-[var(--color-danger)] focus:ring-[var(--color-danger)]' : ''}`} required value={form.name}
                 onChange={(e) => {
                   setForm(f => ({
                     ...f, name: e.target.value,
@@ -485,11 +490,11 @@ export default function ProductForm({
                   if (createMutation.error) createMutation.reset();
                   if (updateMutation.error) updateMutation.reset();
                 }} />
-              {isNameError && <p className="text-[10px] text-[var(--color-danger)] mt-1">A product with this name already exists in this store.</p>}
+              {isNameError && <p data-testid="product-name-error" className="text-[10px] text-[var(--color-danger)] mt-1">A product with this name already exists in this store.</p>}
             </div>
             <div>
               <label className="form-label">Slug <span className="text-[10px] text-[var(--color-text-tertiary)] font-normal">(Auto-generated if empty)</span></label>
-              <input type="text" className={`form-input font-mono text-xs ${isSlugError ? 'border-[var(--color-danger)] focus:ring-[var(--color-danger)]' : ''}`} value={form.slug}
+              <input type="text" data-testid="product-slug-input" className={`form-input font-mono text-xs ${isSlugError ? 'border-[var(--color-danger)] focus:ring-[var(--color-danger)]' : ''}`} value={form.slug}
                 onChange={(e) => {
                   setForm(f => ({ ...f, slug: e.target.value }));
                   if (createMutation.error) createMutation.reset();
@@ -579,7 +584,7 @@ export default function ProductForm({
                   </button>
                 </div>
               ) : (
-                <select className="form-input" required value={form.categoryId}
+                <select data-testid="product-category-select" className="form-input" required value={form.categoryId}
                   onChange={(e) => setForm(f => ({ ...f, categoryId: e.target.value }))}>
                   <option value="">Select category</option>
                   {categories.map(c => (
@@ -601,7 +606,7 @@ export default function ProductForm({
           </div>
           <div>
             <label className="form-label">Description <span className="text-[var(--color-danger)]">*</span></label>
-            <textarea className="form-input min-h-[80px] resize-y text-xs" required value={form.description}
+            <textarea data-testid="product-description-input" className="form-input min-h-[80px] resize-y text-xs" required value={form.description}
               onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))}
               placeholder="Detailed product description (required)..." />
           </div>
@@ -614,7 +619,7 @@ export default function ProductForm({
             </div>
             <div className="flex items-end gap-4">
               <label className="flex items-center gap-2 cursor-pointer pb-2">
-                <input type="checkbox" className="h-3.5 w-3.5 rounded accent-[var(--color-accent)]"
+                <input type="checkbox" data-testid="product-active-checkbox" className="h-3.5 w-3.5 rounded accent-[var(--color-accent)]"
                   checked={form.isActive} onChange={(e) => setForm(f => ({ ...f, isActive: e.target.checked }))} />
                 <span className="text-xs text-[var(--color-text-secondary)]">Active</span>
               </label>
@@ -691,7 +696,7 @@ export default function ProductForm({
                 </div>
                 <div>
                   <label className="form-label">Price (₹) <span className="text-[var(--color-danger)]">*</span></label>
-                  <input type="number" className="form-input text-xs" required step="0.01" min="0"
+                  <input type="number" data-testid="variant-price-input" className="form-input text-xs" required step="0.01" min="0"
                     value={variant.price} onChange={(e) => updateVariant(idx, "price", e.target.value)} />
                 </div>
                 <div>
@@ -708,6 +713,7 @@ export default function ProductForm({
                   </div>
                   <input
                     type="number"
+                    data-testid="variant-stock-input"
                     className="form-input text-xs"
                     min="1"
                     step="1"
@@ -772,19 +778,19 @@ export default function ProductForm({
         {/* ─── Submit ─────────────────────────── */}
         <div className="flex gap-2 pt-2">
           <button type="button" onClick={onClose} className="btn-secondary text-xs">Cancel</button>
-          <button type="submit" className="btn-primary text-xs" disabled={isPending}>
+          <button type="submit" data-testid="product-submit-btn" className="btn-primary text-xs" disabled={isPending}>
             {isPending ? "Saving..." : productId ? "Update Product" : "Create Product"}
           </button>
         </div>
 
         {validationError && (
-          <p className="text-xs text-[var(--color-danger)] mt-1 font-medium bg-red-50 p-2 rounded border border-red-200">
+          <p data-testid="product-validation-error" className="text-xs text-[var(--color-danger)] mt-1 font-medium bg-red-50 p-2 rounded border border-red-200">
             {validationError}
           </p>
         )}
 
         {(createMutation.error || updateMutation.error) && !isSlugError && !isNameError && (
-          <p className="text-xs text-[var(--color-danger)] mt-1 font-medium bg-red-50 p-2 rounded border border-red-200">
+          <p data-testid="product-api-error" className="text-xs text-[var(--color-danger)] mt-1 font-medium bg-red-50 p-2 rounded border border-red-200">
             {errorMsg}
           </p>
         )}

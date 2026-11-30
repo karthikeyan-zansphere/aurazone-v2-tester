@@ -5,52 +5,57 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Store, Tag, Package, ShoppingCart,
   CreditCard, Truck, BarChart3, Bell, Settings,
-  Layers, ChevronLeft, ChevronRight, Users, X, MessageSquare,
+  Layers, ChevronLeft, ChevronRight, Users, X, MessageSquare, FolderTree,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useUiStore } from "@/stores/ui.store";
-
-const NAV_GROUPS = [
-  {
-    label: "Operations",
-    items: [
-      { href: "/", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/orders", label: "Orders", icon: ShoppingCart },
-      { href: "/shipments", label: "Shipments", icon: Truck },
-      { href: "/payments", label: "Payments", icon: CreditCard },
-      { href: "/inventory", label: "Inventory", icon: Package },
-      { href: "/customers", label: "Customers", icon: Users },
-    ],
-  },
-  {
-    label: "Catalog",
-    items: [
-      { href: "/stores", label: "Stores", icon: Store },
-      { href: "/products", label: "Products", icon: Tag },
-      { href: "/coupons", label: "Coupons", icon: Tag },
-      { href: "/reviews", label: "Reviews", icon: MessageSquare },
-    ],
-  },
-  {
-    label: "Content",
-    items: [
-      { href: "/storefront", label: "Storefront", icon: Layers },
-    ],
-  },
-  {
-    label: "System",
-    items: [
-      { href: "/analytics", label: "Analytics", icon: BarChart3 },
-      { href: "/notifications", label: "Notifications", icon: Bell },
-      { href: "/settings", label: "Settings", icon: Settings },
-    ],
-  },
-];
+import { useAuthStore } from "@/stores/auth.store";
 
 export function Sidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const { mobileSidebarOpen, setMobileSidebarOpen } = useUiStore();
+  const { user } = useAuthStore();
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
+
+  const navGroups = [
+    {
+      label: "Operations",
+      items: [
+        { href: "/", label: "Dashboard", icon: LayoutDashboard },
+        { href: "/orders", label: "Orders", icon: ShoppingCart },
+        { href: "/shipments", label: "Shipments", icon: Truck },
+        { href: "/payments", label: "Payments", icon: CreditCard },
+        { href: "/inventory", label: "Inventory", icon: Package },
+        { href: "/customers", label: "Customers", icon: Users },
+      ],
+    },
+    {
+      label: "Catalog",
+      items: [
+        { href: "/stores", label: "Stores", icon: Store },
+        { href: "/categories", label: "Categories", icon: FolderTree },
+        { href: "/products", label: "Products", icon: Tag },
+        { href: "/coupons", label: "Coupons", icon: Tag },
+        { href: "/reviews", label: "Reviews", icon: MessageSquare },
+      ],
+    },
+    {
+      label: "Content",
+      items: [
+        { href: "/storefront", label: "Storefront", icon: Layers },
+      ],
+    },
+    {
+      label: "System",
+      items: [
+        { href: "/analytics", label: "Analytics", icon: BarChart3 },
+        { href: "/notifications", label: "Notifications", icon: Bell },
+        ...(isSuperAdmin ? [{ href: "/users", label: "User Management", icon: Users }] : []),
+        { href: "/settings", label: "Settings", icon: Settings },
+      ],
+    },
+  ];
 
   // Close mobile sidebar on route change
   useEffect(() => {
@@ -90,7 +95,7 @@ export function Sidebar() {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-4">
-          {NAV_GROUPS.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.label} className="space-y-0.5">
               {!collapsed && (
                 <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-[var(--color-text-tertiary)]">

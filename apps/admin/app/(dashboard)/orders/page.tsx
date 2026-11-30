@@ -55,12 +55,13 @@ export default function OrdersPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["admin", "orders", search, statusFilter],
+    queryKey: ["admin", "orders", search, statusFilter, page],
     queryFn: () =>
       api.get<Order[]>(
-        `/admin/orders?search=${search}${statusFilter ? `&status=${statusFilter}` : ""}`
+        `/admin/orders?search=${search}${statusFilter ? `&status=${statusFilter}` : ""}&skip=${(page - 1) * 20}&take=20`
       ),
   });
 
@@ -104,15 +105,17 @@ export default function OrdersPage() {
           <Search size={14} className="text-[var(--color-text-tertiary)]" />
           <input
             type="text"
+            data-testid="admin-order-search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search by order # or email..."
             className="flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--color-text-tertiary)]"
           />
         </div>
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-surface)] p-1 overflow-x-auto">
           <button
-            onClick={() => setStatusFilter("")}
+            data-testid="status-filter-all"
+            onClick={() => { setStatusFilter(""); setPage(1); }}
             className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               !statusFilter
                 ? "bg-[var(--color-primary)] text-white"
@@ -124,7 +127,8 @@ export default function OrdersPage() {
           {ORDER_STATUSES.map((status) => (
             <button
               key={status}
-              onClick={() => setStatusFilter(statusFilter === status ? "" : status)}
+              data-testid={`status-filter-${status.toLowerCase()}`}
+              onClick={() => { setStatusFilter(statusFilter === status ? "" : status); setPage(1); }}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                 statusFilter === status
                   ? "bg-[var(--color-primary)] text-white"
@@ -177,7 +181,7 @@ export default function OrdersPage() {
                   </tr>
                 ))
               : orders.map((order) => (
-                  <tr key={order.id} className="hover:bg-[var(--color-bg-muted)] transition-colors group">
+                  <tr key={order.id} data-testid="order-row" className="hover:bg-[var(--color-bg-muted)] transition-colors group">
                     <td className="px-5 py-3">
                       <Link
                         href={`/orders/${order.id}`}
@@ -222,6 +226,8 @@ export default function OrdersPage() {
                         const isTerminal = validNext.length === 0;
                         return (
                           <select
+                            data-testid="order-status-select"
+                            aria-label={`Order status for ${order.orderNumber}`}
                             value={order.status}
                             disabled={isTerminal || updateStatusMutation.isPending}
                             onChange={(e) => {
@@ -260,6 +266,33 @@ export default function OrdersPage() {
             </p>
           </div>
         )}
+
+        {data?.meta && data.meta.totalPages && data.meta.totalPages > 1 ? (
+          <div className="flex items-center justify-between border-t border-[var(--color-border)] px-5 py-3">
+            <span className="text-xs text-[var(--color-text-secondary)]">
+              Showing {(page - 1) * 20 + 1} to {Math.min(page * 20, data.meta.total || 0)} of {data.meta.total} entries
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                disabled={page === 1}
+                onClick={() => setPage((p) => p - 1)}
+                className="rounded-md border border-[var(--color-border)] px-3 py-1 text-xs font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-muted)] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              <span className="text-xs font-medium text-[var(--color-text-primary)]">
+                Page {page} of {data.meta.totalPages}
+              </span>
+              <button
+                disabled={page === data.meta.totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="rounded-md border border-[var(--color-border)] px-3 py-1 text-xs font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-muted)] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

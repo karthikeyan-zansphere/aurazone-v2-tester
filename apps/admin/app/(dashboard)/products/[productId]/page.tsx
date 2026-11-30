@@ -102,7 +102,7 @@ function ProductDetailContent() {
 
   if (error || !product) {
     return (
-      <div className="card p-12 text-center max-w-md mx-auto my-12">
+      <div data-testid="product-not-found" className="card p-12 text-center max-w-md mx-auto my-12">
         <Package size={44} className="mx-auto text-[var(--color-text-tertiary)] mb-3" />
         <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Product Not Found</h3>
         <p className="mt-1 text-xs text-[var(--color-text-secondary)]">

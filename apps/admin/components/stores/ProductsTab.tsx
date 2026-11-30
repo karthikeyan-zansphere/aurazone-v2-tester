@@ -101,7 +101,7 @@ export default function ProductsTab({ storeId }: { storeId: string }) {
         <h3 className="text-sm font-semibold text-[var(--color-text-primary)] flex items-center gap-2">
           <Package size={16} /> Products ({(data as any)?.meta?.total ?? products.length})
         </h3>
-        <button onClick={() => setShowForm(true)} className="btn-primary flex items-center gap-2 text-xs">
+        <button data-testid="add-product-btn" onClick={() => setShowForm(true)} className="btn-primary flex items-center gap-2 text-xs">
           <Plus size={14} /> Add Product
         </button>
       </div>
@@ -111,7 +111,7 @@ export default function ProductsTab({ storeId }: { storeId: string }) {
         <div className="relative flex-1 max-w-xs">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-tertiary)]" />
           <input
-            type="text" className="form-input pl-9 text-xs" placeholder="Search products..."
+            type="text" data-testid="admin-product-search" className="form-input pl-9 text-xs" placeholder="Search products..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -139,6 +139,7 @@ export default function ProductsTab({ storeId }: { storeId: string }) {
           return (
             <div
               key={product.id}
+              data-testid="admin-product-row"
               className="flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-[var(--color-bg-muted)] transition-colors group"
             >
               {/* Thumbnail */}
@@ -213,6 +214,7 @@ export default function ProductsTab({ storeId }: { storeId: string }) {
 
               {/* Status Toggle */}
               <button
+                data-testid="product-status-toggle"
                 onClick={() => toggleMutation.mutate({ id: product.id, isActive: !product.isActive })}
                 title={product.isActive ? "Click to deactivate" : "Click to activate"}
                 className={`flex h-5 w-9 items-center rounded-full px-0.5 transition-colors ${
@@ -234,6 +236,7 @@ export default function ProductsTab({ storeId }: { storeId: string }) {
                   <Eye size={12} />
                 </Link>
                 <button
+                  data-testid="product-edit-btn"
                   onClick={() => setEditingProduct(product.id)}
                   className="flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:text-[var(--color-accent)]"
                   title="Edit product"
@@ -241,6 +244,7 @@ export default function ProductsTab({ storeId }: { storeId: string }) {
                   <Edit2 size={12} />
                 </button>
                 <button
+                  data-testid="product-delete-btn"
                   onClick={() => { if (confirm(`Delete "${product.name}"?`)) deleteMutation.mutate(product.id); }}
                   className="flex h-6 w-6 items-center justify-center rounded hover:bg-red-50 text-[var(--color-text-secondary)] hover:text-red-500"
                   title="Delete product"

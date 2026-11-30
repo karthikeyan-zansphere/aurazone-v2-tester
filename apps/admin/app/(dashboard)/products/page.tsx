@@ -80,6 +80,7 @@ export default function ProductsPage() {
           <Search size={14} className="text-[var(--color-text-tertiary)]" />
           <input
             type="text"
+            data-testid="admin-product-search"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search products..."
@@ -87,6 +88,7 @@ export default function ProductsPage() {
           />
         </div>
         <select
+          aria-label="Filter by store"
           value={storeFilter}
           onChange={(e) => { setStoreFilter(e.target.value); setPage(1); }}
           className="form-input w-48 py-2"
@@ -147,7 +149,7 @@ export default function ProductsPage() {
                 const variantCount = product._count?.variants ?? product.variants?.length ?? 1;
 
                 return (
-                  <tr key={product.id} className="hover:bg-[var(--color-bg-muted)] transition-colors group">
+                  <tr key={product.id} data-testid="admin-product-row" className="hover:bg-[var(--color-bg-muted)] transition-colors group">
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
                         <Link
@@ -243,12 +245,14 @@ export default function ProductsPage() {
                         </Link>
                         <Link
                           href={`/products/${product.id}?edit=true`}
+                          data-testid="product-edit-btn"
                           className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-[var(--color-bg-muted)] text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] transition-colors"
                           title="Edit product"
                         >
                           <Edit2 size={13} />
                         </Link>
                         <button
+                          data-testid="product-delete-btn"
                           onClick={() => {
                             if (confirm(`Delete "${product.name}"?`)) deleteMutation.mutate(product.id);
                           }}

@@ -89,6 +89,14 @@ export default function CategoriesTab({ storeId }: { storeId: string }) {
     setLocalError(null);
 
     const trimmedName = form.name.trim();
+    if (!trimmedName) {
+      setLocalError("Category name is required.");
+      return;
+    }
+    if (trimmedName.length > 100) {
+      setLocalError("Category name must be at most 100 characters.");
+      return;
+    }
     const resolvedSlug = (form.slug || slugify(trimmedName)).trim().toLowerCase();
 
     // Duplicate check scoped strictly to THIS store
@@ -149,6 +157,7 @@ export default function CategoriesTab({ storeId }: { storeId: string }) {
           <FolderTree size={16} /> Categories ({categories.length})
         </h3>
         <button
+          data-testid="add-category-btn"
           onClick={() => { resetForm(); setShowForm(true); }}
           className="btn-primary flex items-center gap-2 text-xs"
         >
@@ -158,7 +167,7 @@ export default function CategoriesTab({ storeId }: { storeId: string }) {
 
       {/* Form */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-4 space-y-3 fade-in">
+        <form onSubmit={handleSubmit} data-testid="category-form" className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-4 space-y-3 fade-in">
           <div className="flex items-center justify-between mb-1">
             <p className="text-xs font-semibold text-[var(--color-text-primary)]">
               {editingId ? "Edit Category" : "New Category"}
@@ -169,7 +178,7 @@ export default function CategoriesTab({ storeId }: { storeId: string }) {
           </div>
 
           {activeError && (
-            <div className="flex items-center gap-2 rounded-lg bg-red-500/10 border border-red-500/20 p-2.5 text-xs text-red-600 dark:text-red-400">
+            <div data-testid="category-error" className="flex items-center gap-2 rounded-lg bg-red-500/10 border border-red-500/20 p-2.5 text-xs text-red-600 dark:text-red-400">
               <AlertCircle size={14} className="shrink-0" />
               <span>{activeError}</span>
             </div>
@@ -180,6 +189,7 @@ export default function CategoriesTab({ storeId }: { storeId: string }) {
               <label className="form-label" htmlFor="cat-name">Name</label>
               <input
                 id="cat-name"
+                data-testid="category-name-input"
                 type="text" className="form-input" required
                 value={form.name}
                 onChange={(e) => {
@@ -242,7 +252,7 @@ export default function CategoriesTab({ storeId }: { storeId: string }) {
           <div className="flex gap-2">
             <button type="button" onClick={resetForm} className="btn-secondary text-xs">Cancel</button>
             <button
-              type="submit" className="btn-primary text-xs"
+              type="submit" data-testid="category-submit-btn" className="btn-primary text-xs"
               disabled={createMutation.isPending || updateMutation.isPending}
             >
               {createMutation.isPending || updateMutation.isPending ? "Saving..." : editingId ? "Update" : "Create"}
@@ -258,7 +268,7 @@ export default function CategoriesTab({ storeId }: { storeId: string }) {
           const hasChildren = cat.children && cat.children.length > 0;
 
           return (
-            <div key={cat.id}>
+            <div key={cat.id} data-testid="category-row">
               <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-[var(--color-bg-muted)] transition-colors group">
                 <button
                   onClick={() => hasChildren && toggleExpand(cat.id)}
@@ -279,12 +289,14 @@ export default function CategoriesTab({ storeId }: { storeId: string }) {
                 }
                 <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                   <button
+                    data-testid="category-edit-btn"
                     onClick={() => startEdit(cat)}
                     className="flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]"
                   >
                     <Edit2 size={12} />
                   </button>
                   <button
+                    data-testid="category-delete-btn"
                     onClick={() => { if (confirm(`Delete "${cat.name}"?`)) deleteMutation.mutate(cat.id); }}
                     className="flex h-6 w-6 items-center justify-center rounded hover:bg-red-50 text-[var(--color-text-secondary)] hover:text-red-500"
                   >
