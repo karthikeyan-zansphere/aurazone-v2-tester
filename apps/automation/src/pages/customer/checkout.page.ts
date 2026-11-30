@@ -37,7 +37,7 @@ export class CheckoutPage extends BasePage {
 
   public override async navigate(): Promise<void> {
     await super.navigate();
-    await this.page.waitForLoadState("networkidle").catch(() => {});
+    await this.page.waitForLoadState("domcontentloaded");
   }
 
   public getFieldError(field: string): Locator {
@@ -62,14 +62,18 @@ export class CheckoutPage extends BasePage {
     postalCode?: string;
     email?: string;
   }): Promise<void> {
-    // If existing saved addresses exist (for authenticated user), select first address
-    const existingAddrBtn = this.page.locator(".space-y-2 button").first();
-    const hasExisting = await existingAddrBtn.isVisible({ timeout: 1500 }).catch(() => false);
-    if (hasExisting) {
-      await existingAddrBtn.click();
+    // 1. Wait for delivery address section (either saved address cards or input fields)
+    const addrIndicator = this.page.locator(".space-y-2 button, [data-testid='checkout-name-input'], button:has-text('+ Add New')").first();
+    await addrIndicator.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+
+    // 2. If saved address cards exist (authenticated customer), click the first one
+    const savedCard = this.page.locator(".space-y-2 button").filter({ hasText: /[A-Za-z]/ }).first();
+    if (await savedCard.isVisible().catch(() => false)) {
+      await savedCard.click();
       return;
     }
 
+    // 3. Otherwise, if form fields or '+ Add New' button is present, fill form
     const addNewBtn = this.page.locator("button:has-text('+ Add New'), button:has-text('Add New')");
     if (await addNewBtn.isVisible().catch(() => false)) {
       await addNewBtn.click();
@@ -109,6 +113,15 @@ export class CheckoutPage extends BasePage {
   }
 
   public async placeOrder(): Promise<void> {
+    // If place order button is still disabled, ensure saved address card was clicked
+    if (await this.placeOrderBtn.isDisabled().catch(() => false)) {
+      const savedCard = this.page.locator(".space-y-2 button").filter({ hasText: /[A-Za-z]/ }).first();
+      if (await savedCard.isVisible().catch(() => false)) {
+        await savedCard.click();
+        await this.page.waitForTimeout(300);
+      }
+    }
+    await this.placeOrderBtn.waitFor({ state: "visible" });
     await this.placeOrderBtn.click();
   }
 }

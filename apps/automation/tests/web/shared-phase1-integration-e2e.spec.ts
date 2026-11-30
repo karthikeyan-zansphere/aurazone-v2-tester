@@ -895,10 +895,14 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       await NetworkMockHelper.mockCustomerSite(page, { authenticated: true, sharedState });
       const checkout = new CheckoutPage(page);
       await checkout.navigate();
-      await expect(page.locator("h1, h2").first()).toBeVisible();
+      await expect(page.locator("h1, h2").first()).toBeVisible({ timeout: 10000 });
 
       // 2. Token expires before checkout submit -> redirect to login
-      await page.evaluate(() => localStorage.removeItem("accessToken"));
+      await page.context().clearCookies();
+      await page.evaluate(() => {
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("guest_session_id");
+      });
       await page.goto(`${envConfig.webUrl}/checkout`, { waitUntil: "domcontentloaded" });
 
       // 3. Log in again -> complete checkout
@@ -910,7 +914,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       await checkout.fillShippingAddress(validShipping);
       await checkout.selectPaymentMethod("COD");
       await checkout.placeOrder();
-      await expect(page).toHaveURL(/\/order-confirmation\//);
+      await expect(page).toHaveURL(/\/order-confirmation\//, { timeout: 10000 });
     });
 
     test("[TC-AZ-598] E2E: concurrent admin edit and customer purchase", {

@@ -21,7 +21,7 @@ export class CustomerProfilePage extends BasePage {
 
   public override async navigate(): Promise<void> {
     await super.navigate();
-    await this.page.waitForLoadState("networkidle").catch(() => {});
+    await this.page.waitForLoadState("domcontentloaded");
   }
 
   public async updateProfile(data: { fullName?: string; phone?: string }): Promise<void> {

@@ -442,7 +442,7 @@ export class NetworkMockHelper {
           return;
         }
 
-        if (email.includes("existing") || email === "arjun.patel@example.com") {
+        if (email.includes("existing") || email.includes("duplicate") || email === "arjun.patel@example.com") {
           await this.jsonResponse(route, { success: false, message: "Email already registered" }, 409, latency);
           return;
         }

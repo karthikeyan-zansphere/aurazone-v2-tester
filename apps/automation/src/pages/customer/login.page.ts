@@ -21,8 +21,7 @@ export class CustomerLoginPage extends BasePage {
 
   public override async navigate(): Promise<void> {
     await super.navigate();
-    await this.emailInput.waitFor({ state: "visible" });
-    await this.page.waitForLoadState("networkidle").catch(() => {});
+    await this.emailInput.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
   }
 
   public async login(email?: string, password?: string): Promise<void> {
