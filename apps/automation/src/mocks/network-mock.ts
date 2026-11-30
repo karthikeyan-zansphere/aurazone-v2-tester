@@ -174,15 +174,38 @@ export class NetworkMockHelper {
     return { products, categories, orders, cart, users };
   }
   /**
+   * Helper to respond with 204 for CORS preflight OPTIONS requests
+   */
+  public static async handleOptions(route: Route) {
+    const origin = route.request().headers()["origin"] || "*";
+    await route.fulfill({
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, x-guest-session",
+        "Access-Control-Allow-Credentials": "true",
+      },
+    });
+  }
+
+  /**
    * Helper to respond with JSON and optional simulated latency
    */
   private static async jsonResponse(route: Route, data: any, status = 200, latencyMs = 0) {
     if (latencyMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, latencyMs));
     }
+    const origin = route.request().headers()["origin"] || "*";
     await route.fulfill({
       status,
       contentType: "application/json",
+      headers: {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, x-guest-session",
+        "Access-Control-Allow-Credentials": "true",
+      },
       body: JSON.stringify(data),
     });
   }
@@ -355,6 +378,10 @@ export class NetworkMockHelper {
     });
 
     await page.route("**/api/v1/auth/login**", async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await this.handleOptions(route);
+        return;
+      }
       try {
         const body = route.request().postDataJSON() || {};
         const email = (body.email || "").trim().toLowerCase();
@@ -601,6 +628,25 @@ export class NetworkMockHelper {
     });
 
     await page.route("**/api/v1/cart/items**", async (route) => {
+      const method = route.request().method();
+      if (method === "OPTIONS") {
+        await this.handleOptions(route);
+        return;
+      }
+      if (method === "POST" && options.sharedState) {
+        let body: any = {};
+        try {
+          body = route.request().postDataJSON() || {};
+        } catch {}
+        const productId = body.productId;
+        if (productId) {
+          const exists = options.sharedState.products.some((p: any) => p.id === productId);
+          if (!exists) {
+            await this.jsonResponse(route, { success: false, message: "Product not found" }, 404, latency);
+            return;
+          }
+        }
+      }
       await this.jsonResponse(route, { success: true, data: cartState }, 200, latency);
     });
 
@@ -613,7 +659,87 @@ export class NetworkMockHelper {
       const url = route.request().url();
       const method = route.request().method();
 
+      if (method === "OPTIONS") {
+        await route.fulfill({
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
+          },
+        });
+        return;
+      }
+
       if (method === "POST") {
+        let body: any = {};
+        try {
+          body = route.request().postDataJSON() || {};
+        } catch {}
+
+        if (options.sharedState) {
+          const items = body.items || [];
+          for (const item of items) {
+            const prod = options.sharedState.products.find((p: any) => p.id === item.productId);
+            if (
+              prod &&
+              ((prod.stock !== undefined && prod.stock <= 0) ||
+                (prod.stockQuantity !== undefined && prod.stockQuantity <= 0))
+            ) {
+              await this.jsonResponse(route, { success: false, message: "Product is out of stock" }, 400, latency);
+              return;
+            }
+          }
+
+          // If valid, append new order to sharedState.orders
+          const orderId = `order-${Date.now()}`;
+          const orderNum = `AZ-${Date.now()}`;
+          const newOrder = {
+            id: orderId,
+            orderNumber: orderNum,
+            trackingToken: `track-${orderId}`,
+            userId: currentUser?.id || "user-cust-mock",
+            customerName: currentUser?.fullName || "Test Customer",
+            customerEmail: currentUser?.email || "customer@example.com",
+            status: "PENDING",
+            totalAmount:
+              body.totalAmount ||
+              (items[0]?.price
+                ? items.reduce((acc: number, i: any) => acc + i.price * i.quantity, 0)
+                : 3499),
+            items:
+              items.length > 0
+                ? items
+                : [{ productId: "prod-mock-1", quantity: 1, unitPrice: 3499, price: 3499, totalPrice: 3499 }],
+            address: body.address || mockOrders[0].address,
+            orderAddress: body.address || mockOrders[0].address,
+            payments: [{ status: "SUCCESS" }],
+            createdAt: new Date().toISOString(),
+          };
+          options.sharedState.orders.push(newOrder);
+
+          cartState = {
+            items: [],
+            itemCount: 0,
+            totalQuantity: 0,
+            subtotal: 0,
+            hasUnavailableItems: false,
+            canCheckout: false,
+          };
+
+          await this.jsonResponse(
+            route,
+            {
+              success: true,
+              data: newOrder,
+              message: "Order placed successfully",
+            },
+            201,
+            latency
+          );
+          return;
+        }
+
         // Clear cart upon order placement
         cartState = {
           items: [],
@@ -765,6 +891,10 @@ export class NetworkMockHelper {
 
     // 1. Admin Authentication & Session (catches /auth/admin/login, /auth/login, /auth/me, /auth/logout)
     await page.route("**/api/v1/auth/**", async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await this.handleOptions(route);
+        return;
+      }
       const url = route.request().url();
 
       if (url.includes("/login")) {
@@ -869,6 +999,9 @@ export class NetworkMockHelper {
 
     // 5. Admin Dashboard Metrics
     await page.route("**/api/v1/admin/dashboard**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+
       await this.jsonResponse(
         route,
         {

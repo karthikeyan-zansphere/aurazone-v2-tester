@@ -36,6 +36,8 @@
     "test:admin:phase4:headed": "playwright test tests/web/admin-phase4-users-rbac.spec.ts --project=web-chromium --headed --workers=1",
     "test:admin:phase5": "playwright test tests/web/admin-phase5-e2e-security.spec.ts --project=web-chromium",
     "test:admin:phase5:headed": "playwright test tests/web/admin-phase5-e2e-security.spec.ts --project=web-chromium --headed --workers=1",
+    "test:shared:phase1": "playwright test tests/web/shared-phase1-integration-e2e.spec.ts --project=web-chromium",
+    "test:shared:phase1:headed": "playwright test tests/web/shared-phase1-integration-e2e.spec.ts --project=web-chromium --headed --workers=1",
     "test:web:all": "playwright test tests/web",
     "test:mobile-viewport": "playwright test --project=mobile-chrome",
     "test:mobile-native": "playwright test --project=mobile-native",

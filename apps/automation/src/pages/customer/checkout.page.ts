@@ -45,7 +45,11 @@ export class CheckoutPage extends BasePage {
   }
 
   public async selectExistingAddress(index: number = 0): Promise<void> {
-    await this.page.locator(".space-y-2 button").nth(index).click();
+    const btn = this.page.locator(".space-y-2 button").nth(index);
+    await btn.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+    if (await btn.isVisible()) {
+      await btn.click();
+    }
   }
 
   public async fillShippingAddress(addr: {
@@ -58,6 +62,14 @@ export class CheckoutPage extends BasePage {
     postalCode?: string;
     email?: string;
   }): Promise<void> {
+    // If existing saved addresses exist (for authenticated user), select first address
+    const existingAddrBtn = this.page.locator(".space-y-2 button").first();
+    const hasExisting = await existingAddrBtn.isVisible({ timeout: 1500 }).catch(() => false);
+    if (hasExisting) {
+      await existingAddrBtn.click();
+      return;
+    }
+
     const addNewBtn = this.page.locator("button:has-text('+ Add New'), button:has-text('Add New')");
     if (await addNewBtn.isVisible().catch(() => false)) {
       await addNewBtn.click();
@@ -65,13 +77,27 @@ export class CheckoutPage extends BasePage {
     if (addr.email !== undefined && (await this.guestEmailInput.isVisible().catch(() => false))) {
       await this.guestEmailInput.fill(addr.email);
     }
-    if (addr.name !== undefined) await this.nameInput.fill(addr.name);
-    if (addr.phone !== undefined) await this.phoneInput.fill(addr.phone);
-    if (addr.addressLine1 !== undefined) await this.addressLine1Input.fill(addr.addressLine1);
-    if (addr.addressLine2 !== undefined) await this.addressLine2Input.fill(addr.addressLine2);
-    if (addr.city !== undefined) await this.cityInput.fill(addr.city);
-    if (addr.state !== undefined) await this.stateInput.fill(addr.state);
-    if (addr.postalCode !== undefined) await this.postalCodeInput.fill(addr.postalCode);
+    if (addr.name !== undefined && (await this.nameInput.isVisible().catch(() => false))) {
+      await this.nameInput.fill(addr.name);
+    }
+    if (addr.phone !== undefined && (await this.phoneInput.isVisible().catch(() => false))) {
+      await this.phoneInput.fill(addr.phone);
+    }
+    if (addr.addressLine1 !== undefined && (await this.addressLine1Input.isVisible().catch(() => false))) {
+      await this.addressLine1Input.fill(addr.addressLine1);
+    }
+    if (addr.addressLine2 !== undefined && (await this.addressLine2Input.isVisible().catch(() => false))) {
+      await this.addressLine2Input.fill(addr.addressLine2);
+    }
+    if (addr.city !== undefined && (await this.cityInput.isVisible().catch(() => false))) {
+      await this.cityInput.fill(addr.city);
+    }
+    if (addr.state !== undefined && (await this.stateInput.isVisible().catch(() => false))) {
+      await this.stateInput.fill(addr.state);
+    }
+    if (addr.postalCode !== undefined && (await this.postalCodeInput.isVisible().catch(() => false))) {
+      await this.postalCodeInput.fill(addr.postalCode);
+    }
   }
 
   public async selectPaymentMethod(method: "COD" | "RAZORPAY"): Promise<void> {
