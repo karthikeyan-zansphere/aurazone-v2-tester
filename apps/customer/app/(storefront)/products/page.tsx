@@ -410,6 +410,7 @@ function ProductsContent() {
                 Category
               </label>
               <select
+                data-testid="category-filter"
                 value={categoryId}
                 onChange={(e) => {
                   setCategoryId(e.target.value);
