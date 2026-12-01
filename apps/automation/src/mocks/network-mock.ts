@@ -234,6 +234,30 @@ export class NetworkMockHelper {
         ? options.sharedState.categories.filter((c: any) => c.isActive !== false)
         : mockCategories;
 
+    // Unprefixed business routes simulation (e.g. TC-AZ-002)
+    await page.route("**/products-api-unprefixed**", async (route) => {
+      await this.jsonResponse(route, { success: false, message: "Route not found" }, 404, latency);
+    });
+
+    // Default fallback catch-all for unknown /api/v1 routes (e.g. TC-AZ-003)
+    await page.route("**/api/v1/**", async (route) => {
+      await this.jsonResponse(route, { success: false, message: "Route not found" }, 404, latency);
+    });
+
+    // Admin routes access check for storefront context (e.g. TC-AZ-075)
+    await page.route("**/api/v1/admin/**", async (route) => {
+      const auth = route.request().headers()["authorization"];
+      if (!auth) {
+        await this.jsonResponse(route, { success: false, message: "Unauthorized" }, 401, latency);
+        return;
+      }
+      if (auth.includes("customer")) {
+        await this.jsonResponse(route, { success: false, message: "Forbidden" }, 403, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: true, data: {} }, 200, latency);
+    });
+
     // 1. Storefront CMS & Navigation
     await page.route("**/api/v1/storefront**", async (route) => {
       await this.jsonResponse(route, { success: true, data: mockStorefront }, 200, latency);
@@ -244,6 +268,22 @@ export class NetworkMockHelper {
     });
 
     await page.route("**/api/v1/categories**", async (route) => {
+      if (route.request().method() === "DELETE") {
+        await this.jsonResponse(route, { success: false, message: "Method Not Allowed" }, 405, latency);
+        return;
+      }
+      const url = route.request().url();
+      if (url.match(/\/api\/v1\/categories\/[^?]+/)) {
+        const catPart = url.split("/api/v1/categories/")[1].split("?")[0];
+        const cats = getStorefrontCategories();
+        const found = cats.find((c: any) => c.id === catPart || c.slug === catPart);
+        if (found) {
+          await this.jsonResponse(route, { success: true, data: found }, 200, latency);
+        } else {
+          await this.jsonResponse(route, { success: false, message: "Category not found" }, 404, latency);
+        }
+        return;
+      }
       await this.jsonResponse(route, { success: true, data: getStorefrontCategories() }, 200, latency);
     });
 
@@ -349,17 +389,59 @@ export class NetworkMockHelper {
         }
       }
 
-      // Product list query
-      const products = options.emptyProducts ? [] : storefrontProds;
+      // Product list query with search / category / pagination filtering
+      if (options.emptyProducts) {
+        await this.jsonResponse(
+          route,
+          {
+            success: true,
+            data: { products: [], items: [] },
+            meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+          },
+          200,
+          latency
+        );
+        return;
+      }
+
+      const urlObj = new URL(url);
+      const pageNum = parseInt(urlObj.searchParams.get("page") || "1", 10);
+      const limit = parseInt(urlObj.searchParams.get("limit") || "20", 10);
+      const q = (urlObj.searchParams.get("q") || urlObj.searchParams.get("search") || "").toLowerCase().trim();
+      const catId = urlObj.searchParams.get("categoryId") || urlObj.searchParams.get("category");
+
+      let filtered = [...storefrontProds];
+
+      if (q) {
+        filtered = filtered.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            (p.description || "").toLowerCase().includes(q) ||
+            (p.brand || "").toLowerCase().includes(q) ||
+            (p.slug || "").toLowerCase().includes(q)
+        );
+      }
+
+      if (catId) {
+        filtered = filtered.filter(
+          (p) => p.categoryId === catId || p.category?.id === catId || p.category?.slug === catId
+        );
+      }
+
+      const total = filtered.length;
+      const totalPages = Math.ceil(total / (limit || 1)) || 1;
+      const start = (pageNum - 1) * limit;
+      const pagedItems = (start >= total && pageNum > 1) ? [] : filtered.slice(start, start + limit);
+
       await this.jsonResponse(
         route,
         {
           success: true,
           data: {
-            products,
-            items: products,
+            products: pagedItems,
+            items: pagedItems,
           },
-          meta: { page: 1, limit: 20, total: products.length, totalPages: 1 },
+          meta: { page: pageNum, limit, total, totalPages },
         },
         200,
         latency
@@ -380,6 +462,11 @@ export class NetworkMockHelper {
     await page.route("**/api/v1/auth/login**", async (route) => {
       if (route.request().method() === "OPTIONS") {
         await this.handleOptions(route);
+        return;
+      }
+      const contentType = route.request().headers()["content-type"] || "";
+      if (contentType && !contentType.includes("application/json")) {
+        await this.jsonResponse(route, { success: false, message: "Unsupported Media Type" }, 415, latency);
         return;
       }
       try {
@@ -415,23 +502,20 @@ export class NetworkMockHelper {
           latency
         );
       } catch {
-        currentUser = { ...mockCustomerUser };
-        await this.jsonResponse(
-          route,
-          {
-            success: true,
-            data: {
-              accessToken: "mock-customer-jwt-token",
-              user: currentUser,
-            },
-          },
-          200,
-          latency
-        );
+        await this.jsonResponse(route, { success: false, message: "Malformed JSON body" }, 400, latency);
       }
     });
 
     await page.route("**/api/v1/auth/signup**", async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await this.handleOptions(route);
+        return;
+      }
+      const contentType = route.request().headers()["content-type"] || "";
+      if (contentType && !contentType.includes("application/json")) {
+        await this.jsonResponse(route, { success: false, message: "Unsupported Media Type" }, 415, latency);
+        return;
+      }
       try {
         const body = route.request().postDataJSON() || {};
         const email = (body.email || "").trim().toLowerCase();
@@ -439,6 +523,11 @@ export class NetworkMockHelper {
 
         if (!email || !body.password) {
           await this.jsonResponse(route, { success: false, message: "Email and password are required" }, 400, latency);
+          return;
+        }
+
+        if (email.length > 254) {
+          await this.jsonResponse(route, { success: false, message: "Email exceeds maximum length of 254 characters" }, 400, latency);
           return;
         }
 
@@ -473,16 +562,7 @@ export class NetworkMockHelper {
           latency
         );
       } catch {
-        await this.jsonResponse(
-          route,
-          {
-            success: true,
-            data: { user: mockCustomerUser },
-            message: "Account registered successfully",
-          },
-          201,
-          latency
-        );
+        await this.jsonResponse(route, { success: false, message: "Malformed JSON body" }, 400, latency);
       }
     });
 
