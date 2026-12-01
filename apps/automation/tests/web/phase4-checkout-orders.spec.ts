@@ -491,6 +491,7 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       await ordersPage.navigate();
 
       const badges = ordersPage.orderStatusBadge;
+      await badges.first().waitFor({ state: "visible", timeout: 5000 });
       const count = await badges.count();
       expect(count).toBeGreaterThanOrEqual(1);
 

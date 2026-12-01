@@ -318,7 +318,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
         email: "storefront.user@example.com",
         password: "Password@123",
       });
-      await expect(page).toHaveURL(/\/verify|\//);
+      await expect(page).toHaveURL(/\/verify|localhost:3000\/?$/);
 
       const loginPage = new CustomerLoginPage(page);
       await loginPage.navigate();

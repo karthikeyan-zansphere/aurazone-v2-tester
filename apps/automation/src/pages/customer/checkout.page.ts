@@ -45,7 +45,7 @@ export class CheckoutPage extends BasePage {
   }
 
   public async selectExistingAddress(index: number = 0): Promise<void> {
-    const btn = this.page.locator(".space-y-2 button").nth(index);
+    const btn = this.page.locator(".space-y-2 button:not([data-testid^='payment-method-'])").nth(index);
     await btn.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
     if (await btn.isVisible()) {
       await btn.click();
@@ -63,12 +63,17 @@ export class CheckoutPage extends BasePage {
     email?: string;
   }): Promise<void> {
     // 1. Wait for delivery address section (either saved address cards or input fields)
-    const addrIndicator = this.page.locator(".space-y-2 button, [data-testid='checkout-name-input'], button:has-text('+ Add New')").first();
+    const addrIndicator = this.page
+      .locator(".space-y-2 button:not([data-testid^='payment-method-']), [data-testid='checkout-name-input'], button:has-text('+ Add New')")
+      .first();
     await addrIndicator.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
 
-    // 2. If saved address cards exist (authenticated customer), click the first one
-    const savedCard = this.page.locator(".space-y-2 button").filter({ hasText: /[A-Za-z]/ }).first();
-    if (await savedCard.isVisible().catch(() => false)) {
+    // 2. If saved address cards exist (authenticated customer) and form isn't shown, click the first one
+    const savedCard = this.page
+      .locator(".space-y-2 button:not([data-testid^='payment-method-'])")
+      .filter({ hasText: /[A-Za-z]/ })
+      .first();
+    if (!(await this.nameInput.isVisible().catch(() => false)) && (await savedCard.isVisible().catch(() => false))) {
       await savedCard.click();
       return;
     }
@@ -115,7 +120,10 @@ export class CheckoutPage extends BasePage {
   public async placeOrder(): Promise<void> {
     // If place order button is still disabled, ensure saved address card was clicked
     if (await this.placeOrderBtn.isDisabled().catch(() => false)) {
-      const savedCard = this.page.locator(".space-y-2 button").filter({ hasText: /[A-Za-z]/ }).first();
+      const savedCard = this.page
+        .locator(".space-y-2 button:not([data-testid^='payment-method-'])")
+        .filter({ hasText: /[A-Za-z]/ })
+        .first();
       if (await savedCard.isVisible().catch(() => false)) {
         await savedCard.click();
         await this.page.waitForTimeout(300);

@@ -21,12 +21,20 @@ export class CustomerLoginPage extends BasePage {
 
   public override async navigate(): Promise<void> {
     await super.navigate();
+    await this.page.waitForLoadState("load");
     await this.emailInput.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+    await this.page.waitForTimeout(250);
   }
 
   public async login(email?: string, password?: string): Promise<void> {
-    if (email !== undefined) await this.emailInput.fill(email);
-    if (password !== undefined) await this.passwordInput.fill(password);
+    if (email !== undefined) {
+      await this.emailInput.click();
+      await this.emailInput.fill(email);
+    }
+    if (password !== undefined) {
+      await this.passwordInput.click();
+      await this.passwordInput.fill(password);
+    }
     await this.submitBtn.click();
   }
 
