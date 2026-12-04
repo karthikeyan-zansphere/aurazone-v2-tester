@@ -1,4 +1,5 @@
 import { test, expect } from "../../src/fixtures/test-fixtures.js";
+import { envConfig } from "../../src/config/env.config.js";
 import { CustomerRegisterPage } from "../../src/pages/customer/register.page.js";
 import { CustomerLoginPage } from "../../src/pages/customer/login.page.js";
 import { CustomerProfilePage } from "../../src/pages/customer/profile.page.js";
@@ -197,7 +198,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       await loginPage.navigate();
 
       await loginPage.login("arjun.patel@example.com", "Customer@123");
-      await expect(page).toHaveURL(/localhost:3000\/?$/);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
       await expect(page.locator("[data-testid='user-menu-btn']")).toBeVisible();
     });
 
@@ -271,7 +272,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       await loginPage.navigate();
 
       await loginPage.login("  arjun.patel@example.com  ", "Customer@123");
-      await expect(page).toHaveURL(/localhost:3000\/?$/);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
     });
 
     test("[TC-AZ-268] Login email is case-insensitive", { tag: ["@customer", "@tc-az-268"] }, async ({ page }) => {
@@ -279,12 +280,12 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       await loginPage.navigate();
 
       await loginPage.login("ARJUN.PATEL@EXAMPLE.COM", "Customer@123");
-      await expect(page).toHaveURL(/localhost:3000\/?$/);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
     });
 
     test("[TC-AZ-270] Session persists after page reload", { tag: ["@customer", "@tc-az-270"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
-      await page.goto("http://localhost:3000", { waitUntil: "domcontentloaded" });
+      await page.goto(envConfig.webUrl, { waitUntil: "domcontentloaded" });
 
       await expect(page.locator("[data-testid='user-menu-btn']")).toBeVisible();
       await page.reload({ waitUntil: "domcontentloaded" });
@@ -293,7 +294,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
 
     test("[TC-AZ-271] Logout ends the session", { tag: ["@customer", "@smoke", "@tc-az-271"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
-      await page.goto("http://localhost:3000", { waitUntil: "domcontentloaded" });
+      await page.goto(envConfig.webUrl, { waitUntil: "domcontentloaded" });
 
       const loginPage = new CustomerLoginPage(page);
       await loginPage.logout();
@@ -302,7 +303,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
 
     test("[TC-AZ-272] Back button after logout does not reveal protected data", { tag: ["@customer", "@security", "@tc-az-272"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
-      await page.goto("http://localhost:3000/profile", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/profile`, { waitUntil: "domcontentloaded" });
 
       const loginPage = new CustomerLoginPage(page);
       await loginPage.logout();
@@ -314,14 +315,14 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
 
     test("[TC-AZ-273] Expired token triggers re-login", { tag: ["@customer", "@security", "@tc-az-273"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: false });
-      await page.goto("http://localhost:3000/profile", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/profile`, { waitUntil: "domcontentloaded" });
 
       // Unauthenticated visitor is shown the Guest Profile Hub with Sign In option
       await expect(page.getByText(/Guest Customer Profile|Sign in/i).first()).toBeVisible();
     });
 
     test("[TC-AZ-274] Protected page redirects anonymous visitor to login or guest hub", { tag: ["@customer", "@tc-az-274"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/profile", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/profile`, { waitUntil: "domcontentloaded" });
 
       await expect(page.getByText(/Guest Customer Profile|Sign in/i).first()).toBeVisible();
     });
@@ -421,7 +422,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       await expect(page.locator("text=/Signed in as/i")).toBeVisible();
 
       // Storefront navbar header displays initials
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-testid='user-menu-btn']")).toBeVisible();
     });
 
@@ -448,7 +449,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-287] Customer cannot view another customer's profile by changing identifier", { tag: ["@customer", "@security", "@tc-az-287"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
       // Profile URL is session-scoped (/profile), not ID-scoped (/profile/123)
-      await page.goto("http://localhost:3000/profile?userId=other-user-999", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/profile?userId=other-user-999`, { waitUntil: "domcontentloaded" });
       const profilePage = new CustomerProfilePage(page);
 
       // Only the authenticated session user's details are rendered
@@ -495,13 +496,13 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       await expect(loginPage.errorMessage).toBeVisible();
 
       await loginPage.login("arjun.patel@example.com", "Customer@123");
-      await expect(page).toHaveURL(/localhost:3000\/?$/);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
     });
 
     test("[TC-AZ-275] Return to originally requested page after login (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-275"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: false });
       const loginPage = new CustomerLoginPage(page);
-      await page.goto("http://localhost:3000/login?redirect=/orders", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/login?redirect=/orders`, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("load");
       await page.waitForTimeout(250);
 
@@ -521,12 +522,12 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       const login1 = new CustomerLoginPage(p1);
       await login1.navigate();
       await login1.login("arjun.patel@example.com", "Customer@123");
-      await expect(p1).toHaveURL(/localhost:3000\/?$/);
+      await expect(p1).toHaveURL(envConfig.webHomeRegex);
 
       const login2 = new CustomerLoginPage(p2);
       await login2.navigate();
       await login2.login("arjun.patel@example.com", "Customer@123");
-      await expect(p2).toHaveURL(/localhost:3000\/?$/);
+      await expect(p2).toHaveURL(envConfig.webHomeRegex);
 
       await ctx1.close();
       await ctx2.close();

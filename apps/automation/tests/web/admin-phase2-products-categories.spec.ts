@@ -111,14 +111,14 @@ test.describe("Phase 2 (Admin): Product & Category Management", () => {
       await expect(productsPage.priceInput).toHaveAttribute("type", "number");
 
       // Also verify backend/mock API rejects non-numeric price cleanly with 400
-      const status = await page.evaluate(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/admin/products", {
+      const status = await page.evaluate(async (apiUrl: string) => {
+        const res = await fetch(`${apiUrl}/admin/products`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: "Bad Price", categoryId: "cat-mock-1", price: "abc", quantity: 5 }),
         });
         return res.status;
-      });
+      }, envConfig.apiUrl);
       expect(status).toBe(400);
     });
 
@@ -132,14 +132,14 @@ test.describe("Phase 2 (Admin): Product & Category Management", () => {
       await expect(productsPage.stockInput).toHaveValue("1");
 
       // Also verify API rejects negative stock with 400
-      const status = await page.evaluate(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/admin/products", {
+      const status = await page.evaluate(async (apiUrl: string) => {
+        const res = await fetch(`${apiUrl}/admin/products`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: "Neg Stock", categoryId: "cat-mock-1", price: 100, quantity: -1 }),
         });
         return res.status;
-      });
+      }, envConfig.apiUrl);
       expect(status).toBe(400);
     });
 
@@ -158,14 +158,14 @@ test.describe("Phase 2 (Admin): Product & Category Management", () => {
       expect(val).not.toContain(".");
 
       // API also rejects decimal quantity with 400
-      const status = await page.evaluate(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/admin/products", {
+      const status = await page.evaluate(async (apiUrl: string) => {
+        const res = await fetch(`${apiUrl}/admin/products`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: "Dec Stock", categoryId: "cat-mock-1", price: 100, quantity: 1.5 }),
         });
         return res.status;
-      });
+      }, envConfig.apiUrl);
       expect(status).toBe(400);
     });
 

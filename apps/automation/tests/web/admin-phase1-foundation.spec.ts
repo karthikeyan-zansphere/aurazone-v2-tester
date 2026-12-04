@@ -1,4 +1,5 @@
 import { test, expect } from "../../src/fixtures/test-fixtures.js";
+import { envConfig } from "../../src/config/env.config.js";
 import { AdminLoginPage } from "../../src/pages/admin/admin-login.page.js";
 import { AdminDashboardPage } from "../../src/pages/admin/admin-dashboard.page.js";
 import { mockSuperAdminUser, mockStoreManagerUser, mockOrders } from "../../src/mocks/mock-data.js";
@@ -28,7 +29,7 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
   // ============================================================================
   test.describe("1. Admin Application Foundation", () => {
     test("[TC-AZ-348] Admin dashboard loads at the admin URL", { tag: ["@admin", "@smoke", "@tc-az-348"] }, async ({ page }) => {
-      await page.goto("http://localhost:3001/login", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "domcontentloaded" });
       const title = page.locator("h1:has-text('AuraZone')");
       await expect(title).toBeVisible();
       await expect(page.locator("h2:has-text('Sign in')")).toBeVisible();
@@ -42,7 +43,7 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
         }
       });
 
-      await page.goto("http://localhost:3001/login", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "domcontentloaded" });
       // Form submit triggers API request to base URL
       const loginPage = new AdminLoginPage(page);
       await loginPage.login("manager@aurazone.com", "Admin@123");
@@ -51,8 +52,8 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
     });
 
     test("[TC-AZ-350] Admin app runs locally on port 3001", { tag: ["@admin", "@tc-az-350"] }, async ({ page }) => {
-      await page.goto("http://localhost:3001/login", { waitUntil: "domcontentloaded" });
-      expect(page.url()).toContain("localhost:3001");
+      await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "domcontentloaded" });
+      expect(page.url()).toContain(envConfig.adminHost);
     });
 
     test("[TC-AZ-351] Store Manager logs in to the admin dashboard", { tag: ["@admin", "@smoke", "@tc-az-351"] }, async ({ page }) => {
@@ -61,7 +62,7 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
 
       await loginPage.login("manager@aurazone.com", "Admin@123");
 
-      await expect(page).toHaveURL(/localhost:3001\/?$/);
+      await expect(page).toHaveURL(envConfig.adminHomeRegex);
       await expect(page.locator("header")).toBeVisible();
       await expect(page.locator("aside")).toBeVisible();
     });
@@ -128,18 +129,18 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
       // Mock unauthenticated expired state
       await mockAdminPanel({ authenticated: false });
 
-      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
-      await expect(page).toHaveURL(/localhost:3001\/login/);
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
+      await expect(page).toHaveURL(envConfig.adminLoginRegex);
     });
 
     test("[TC-AZ-358] Admin logout ends the session", { tag: ["@admin", "@tc-az-358"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
 
       const dashboardPage = new AdminDashboardPage(page);
       await dashboardPage.logout();
 
-      await expect(page).toHaveURL(/localhost:3001\/login/);
+      await expect(page).toHaveURL(envConfig.adminLoginRegex);
 
       // Verify token cleared
       const storedToken = await page.evaluate(() => localStorage.getItem("accessToken"));
@@ -148,7 +149,7 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
 
     test("[TC-AZ-359] Admin dashboard home shows content for Store Manager", { tag: ["@admin", "@tc-az-359"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
 
       await expect(page.locator("header")).toBeVisible();
       await expect(page.locator("aside")).toBeVisible();
@@ -162,7 +163,7 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
   test.describe("2. Store Manager Scope & Role Boundaries", () => {
     test("[TC-AZ-421] Store Manager sees product, category and order navigation", { tag: ["@admin", "@tc-az-421"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
 
       const dashboardPage = new AdminDashboardPage(page);
       await expect(dashboardPage.navProducts).toBeVisible();
@@ -173,19 +174,19 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
     test("[TC-AZ-422] Navigation differs between Store Manager and Super Admin only by user management", { tag: ["@admin", "@tc-az-422"] }, async ({ page, mockAdminPanel }) => {
       // 1. Store Manager inspection: No user management link
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
       const dashboardPage = new AdminDashboardPage(page);
       await expect(dashboardPage.navUsers).not.toBeVisible();
 
       // 2. Super Admin inspection: User management link is visible
       await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
-      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
       await expect(dashboardPage.navUsers).toBeVisible();
     });
 
     test("[TC-AZ-423] Store Manager opening user-management URL is denied", { tag: ["@admin", "@tc-az-423"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/users", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/users`, { waitUntil: "domcontentloaded" });
 
       await expect(page.locator("[data-testid='access-denied']")).toBeVisible();
       await expect(page.locator("[data-testid='access-denied']")).toContainText(/Access Denied/i);
@@ -193,50 +194,50 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
 
     test("[TC-AZ-424] Store Manager API call to admin-user management is forbidden", { tag: ["@admin", "@security", "@tc-az-424"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const status = await page.evaluate(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/admin/users", {
+      const status = await page.evaluate(async (apiUrl: string) => {
+        const res = await fetch(`${apiUrl}/admin/users`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: "new-admin@aurazone.com", role: "STORE_MANAGER" }),
         });
         return res.status;
-      });
+      }, envConfig.apiUrl);
 
       expect([401, 403]).toContain(status);
     });
 
     test("[TC-AZ-425] Store Manager cannot elevate own role", { tag: ["@admin", "@security", "@tc-az-425"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const status = await page.evaluate(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/admin/users/user-manager-mock", {
+      const status = await page.evaluate(async (apiUrl: string) => {
+        const res = await fetch(`${apiUrl}/admin/users/user-manager-mock`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ role: "SUPER_ADMIN" }),
         });
         return res.status;
-      });
+      }, envConfig.apiUrl);
 
       expect([401, 403]).toContain(status);
     });
 
     test("[TC-AZ-426] Store Manager session survives page reload within token validity", { tag: ["@admin", "@tc-az-426"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/orders", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/orders`, { waitUntil: "domcontentloaded" });
 
-      await expect(page).toHaveURL(/localhost:3001\/orders/);
+      await expect(page).toHaveURL(envConfig.adminOrdersRegex);
 
       await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(page).toHaveURL(/localhost:3001\/orders/);
+      await expect(page).toHaveURL(envConfig.adminOrdersRegex);
       await expect(page.locator("header")).toBeVisible();
     });
 
     test("[TC-AZ-427] Admin order details show the ordering customer's identity", { tag: ["@admin", "@tc-az-427"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/orders/order-mock-1", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/orders/order-mock-1`, { waitUntil: "domcontentloaded" });
 
       const customerInfo = page.locator("[data-testid='order-customer-info']");
       await expect(customerInfo).toBeVisible();
@@ -247,20 +248,20 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
       await page.route("**/api/v1/**", async (route) => {
         await route.abort("failed");
       });
-      await page.goto("http://localhost:3001/orders", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/orders`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("body")).toBeVisible();
       await expect(page.locator("[data-testid='order-row']")).toHaveCount(0);
     });
 
     test("[TC-AZ-361] Admin unknown URL shows not-found page", { tag: ["@admin", "@tc-az-361"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/unknown-admin-route-999", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/unknown-admin-route-999`, { waitUntil: "domcontentloaded" });
       await expect(page.getByText(/404|not found/i).first()).toBeVisible();
     });
 
     test("[TC-AZ-428] Store Manager account profile/session information displayed (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-428"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
-      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("header")).toBeVisible();
       await expect(page.getByText(/Store Manager|manager@aurazone\.com/i).first()).toBeVisible();
     });

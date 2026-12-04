@@ -77,14 +77,14 @@ test.describe("Phase 3 (Admin): Order Management & Fulfillment Workflows", () =>
     await ordersPage.navigate();
     const initialStatus = sharedState.orders[0].status;
 
-    const result = await page.evaluate(async () => {
-      const res = await fetch("http://localhost:4000/api/v1/admin/orders/order-mock-1/status", {
+    const result = await page.evaluate(async (apiUrl: string) => {
+      const res = await fetch(`${apiUrl}/admin/orders/order-mock-1/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "NOT_A_STATUS" }),
       });
       return { status: res.status, body: (await res.json()) as { success: boolean } };
-    });
+    }, envConfig.apiUrl);
 
     expect(result.status).toBe(400);
     expect(result.body.success).toBe(false);
@@ -100,14 +100,14 @@ test.describe("Phase 3 (Admin): Order Management & Fulfillment Workflows", () =>
     await expect(ordersPage.detailStatusSelect).toBeDisabled();
 
     // API also rejects illegal backward transition SUCCESS -> PENDING
-    const resStatus = await page.evaluate(async () => {
-      const res = await fetch("http://localhost:4000/api/v1/admin/orders/order-mock-4/status", {
+    const resStatus = await page.evaluate(async (apiUrl: string) => {
+      const res = await fetch(`${apiUrl}/admin/orders/order-mock-4/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "PENDING" }),
       });
       return res.status;
-    });
+    }, envConfig.apiUrl);
 
     expect(resStatus).toBe(400);
     expect(sharedState.orders.find((o) => o.id === "order-mock-4")?.status).toBe("SUCCESS");
@@ -117,14 +117,14 @@ test.describe("Phase 3 (Admin): Order Management & Fulfillment Workflows", () =>
     const ordersPage = new AdminOrdersPage(page);
     await ordersPage.navigate();
 
-    const status = await page.evaluate(async () => {
-      const res = await fetch("http://localhost:4000/api/v1/admin/orders/non-existent-order-999/status", {
+    const status = await page.evaluate(async (apiUrl: string) => {
+      const res = await fetch(`${apiUrl}/admin/orders/non-existent-order-999/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "RECEIVED" }),
       });
       return res.status;
-    });
+    }, envConfig.apiUrl);
 
     expect(status).toBe(404);
   });
@@ -206,21 +206,21 @@ test.describe("Phase 3 (Admin): Order Management & Fulfillment Workflows", () =>
 
     // Direct status mutation with expired token returns 401 and leaves status unchanged
     const initialStatus = sharedState.orders[0].status;
-    const status = await page.evaluate(async () => {
-      const res = await fetch("http://localhost:4000/api/v1/admin/orders/order-mock-1/status", {
+    const status = await page.evaluate(async (apiUrl: string) => {
+      const res = await fetch(`${apiUrl}/admin/orders/order-mock-1/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "RECEIVED" }),
       });
       return res.status;
-    });
+    }, envConfig.apiUrl);
 
     expect(status).toBe(401);
     expect(sharedState.orders[0].status).toBe(initialStatus);
 
     // Navigating to protected order route redirects back to /login
     await page.goto(`${envConfig.adminWebUrl}/orders/order-mock-1`, { waitUntil: "domcontentloaded" });
-    await expect(page).toHaveURL(/localhost:3001\/login/);
+    await expect(page).toHaveURL(envConfig.adminLoginRegex);
   });
 
   test("[TC-AZ-418] Admin cannot edit order items or totals", { tag: ["@admin", "@security", "@tc-az-418"] }, async ({ page }) => {
@@ -232,14 +232,14 @@ test.describe("Phase 3 (Admin): Order Management & Fulfillment Workflows", () =>
     await expect(page.locator("input[name='totalAmount'], input[name='quantity'], button:has-text('Edit Items')")).toHaveCount(0);
 
     // API rejects attempts to mutate order items/totals (405)
-    const status = await page.evaluate(async () => {
-      const res = await fetch("http://localhost:4000/api/v1/admin/orders/order-mock-1", {
+    const status = await page.evaluate(async (apiUrl: string) => {
+      const res = await fetch(`${apiUrl}/admin/orders/order-mock-1`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ totalAmount: 1 }),
       });
       return res.status;
-    });
+    }, envConfig.apiUrl);
 
     expect([403, 405]).toContain(status);
     expect(sharedState.orders[0].totalAmount).toBe(3499);

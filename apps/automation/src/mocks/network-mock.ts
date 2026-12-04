@@ -1,4 +1,5 @@
 import { type Page, type Route } from "@playwright/test";
+import { envConfig } from "../config/env.config.js";
 import {
   mockProducts,
   mockCategories,
@@ -215,6 +216,7 @@ export class NetworkMockHelper {
    * Intercepts all /api/v1 calls so no requests hit PostgreSQL.
    */
   public static async mockCustomerSite(page: Page, options: MockOptions = {}): Promise<void> {
+    if (!envConfig.useMocks) return;
     const latency = options.latencyMs || 0;
 
     // Simulate 500 server error scenario (e.g. TC-AZ-152, TC-AZ-204)
@@ -915,6 +917,7 @@ export class NetworkMockHelper {
    * Intercepts all administrative API calls so no data mutations touch PostgreSQL.
    */
   public static async mockAdminPanel(page: Page, options: MockOptions = {}): Promise<void> {
+    if (!envConfig.useMocks) return;
     const latency = options.latencyMs || 0;
     const defaultRole = options.role || "STORE_MANAGER";
     const defaultUser = defaultRole === "SUPER_ADMIN" ? mockSuperAdminUser : mockStoreManagerUser;

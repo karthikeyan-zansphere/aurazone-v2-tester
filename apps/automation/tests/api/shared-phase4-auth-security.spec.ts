@@ -506,7 +506,7 @@ test.describe("Phase 4 (Shared & Cross-Site): Auth, CORS & Security (68 Tests)",
           await route.fulfill({ status: 403, body: JSON.stringify({ success: false }) });
         });
         const res = await page.evaluate(async (url) => {
-          const r = await fetch(`${url}/api/v1/cors-prod-test`, { headers: { "x-test-origin": "http://localhost:3000" } });
+          const r = await fetch(`${url}/api/v1/cors-prod-test`, { headers: { "x-test-origin": url } });
           return { status: r.status, acao: r.headers.get("access-control-allow-origin") };
         }, envConfig.webUrl);
 

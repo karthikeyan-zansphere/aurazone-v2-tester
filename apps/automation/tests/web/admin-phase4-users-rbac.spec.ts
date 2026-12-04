@@ -102,7 +102,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await loginPage.navigate();
       await loginPage.login("admin@aurazone.com", "Admin@123");
 
-      await expect(page).toHaveURL(/localhost:3001\/?$/);
+      await expect(page).toHaveURL(envConfig.adminHomeRegex);
       const dashboard = new AdminDashboardPage(page);
       await expect(dashboard.navProducts).toBeVisible();
       await expect(dashboard.navOrders).toBeVisible();
@@ -145,7 +145,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await dashboard.logout();
       const loginPage = new AdminLoginPage(page);
       await loginPage.login("new.manager@aurazone.com", "Password@123");
-      await expect(page).toHaveURL(/localhost:3001\/?$/);
+      await expect(page).toHaveURL(envConfig.adminHomeRegex);
       await expect(page.locator("header")).toContainText("New Store Manager");
     });
 
@@ -213,7 +213,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       const usersPage = new AdminUsersPage(page);
       await usersPage.navigate();
 
-      const res = await callApiWithToken(page, "POST", "http://localhost:4000/api/v1/admin/users", undefined, {
+      const res = await callApiWithToken(page, "POST", `${envConfig.apiUrl}/admin/users`, undefined, {
         email: "owner@aurazone.com",
         password: "Password@123",
         role: "OWNER",
@@ -233,7 +233,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       expect(optionValues.join(" ")).not.toMatch(/customer/i);
 
       // Direct API also rejects CUSTOMER role on admin user creation
-      const res = await callApiWithToken(page, "POST", "http://localhost:4000/api/v1/admin/users", undefined, {
+      const res = await callApiWithToken(page, "POST", `${envConfig.apiUrl}/admin/users`, undefined, {
         email: "custadmin@aurazone.com",
         password: "Password@123",
         role: "CUSTOMER",
@@ -277,7 +277,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       const usersPage = new AdminUsersPage(page);
       await usersPage.navigate();
 
-      const res = await callApiWithToken(page, "POST", "http://localhost:4000/api/v1/admin/users", undefined, {});
+      const res = await callApiWithToken(page, "POST", `${envConfig.apiUrl}/admin/users`, undefined, {});
       expect(res.status).toBe(400);
       expect(res.json.message).toContain("email");
       expect(res.json.message).toContain("password");
@@ -322,7 +322,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await dashboard.logout();
       const loginPage = new AdminLoginPage(page);
       await loginPage.login("super2@aurazone.com", "Admin@123");
-      await expect(page).toHaveURL(/localhost:3001\/?$/);
+      await expect(page).toHaveURL(envConfig.adminHomeRegex);
       await expect(dashboard.navUsers).not.toBeVisible();
     });
 
@@ -341,7 +341,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await usersPage.navigate();
 
       // Confirm token initially accesses Super Admin endpoint
-      const beforeRes = await callApiWithToken(page, "GET", "http://localhost:4000/api/v1/admin/users", existingSaJwt);
+      const beforeRes = await callApiWithToken(page, "GET", `${envConfig.apiUrl}/admin/users`, existingSaJwt);
       expect(beforeRes.status).toBe(200);
 
       // Demote user to STORE_MANAGER
@@ -349,7 +349,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await expect(usersPage.userForm).not.toBeVisible();
 
       // Existing JWT immediately loses Super Admin privileges on next API call
-      const afterRes = await callApiWithToken(page, "GET", "http://localhost:4000/api/v1/admin/users", existingSaJwt);
+      const afterRes = await callApiWithToken(page, "GET", `${envConfig.apiUrl}/admin/users`, existingSaJwt);
       expect(afterRes.status).toBe(403);
     });
 
@@ -387,7 +387,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await expect(usersPage.userRows.filter({ hasText: "manager@aurazone.com" })).toHaveCount(0);
 
       // Deleted user's previously valid token is rejected with 401
-      const res = await callApiWithToken(page, "GET", "http://localhost:4000/api/v1/admin/products", managerJwt);
+      const res = await callApiWithToken(page, "GET", `${envConfig.apiUrl}/admin/products`, managerJwt);
       expect([401, 403]).toContain(res.status);
     });
 
@@ -504,7 +504,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await freshAdminPage.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "networkidle" });
       const loginPage = new AdminLoginPage(freshAdminPage);
       await loginPage.login("manager@aurazone.com", "Admin@123");
-      await expect(freshAdminPage).toHaveURL(/localhost:3001\/?$/);
+      await expect(freshAdminPage).toHaveURL(envConfig.adminHomeRegex);
 
       const dashboard = new AdminDashboardPage(freshAdminPage);
       await expect(dashboard.navUsers).toBeVisible();
@@ -527,7 +527,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
 
       const loginPage = new AdminLoginPage(page);
       await loginPage.login("instant.sa@aurazone.com", "Password@123");
-      await expect(page).toHaveURL(/localhost:3001\/?$/);
+      await expect(page).toHaveURL(envConfig.adminHomeRegex);
       await expect(dashboard.navUsers).toBeVisible();
     });
   });
@@ -541,7 +541,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "POST",
-          url: "http://localhost:4000/api/v1/admin/products",
+          url: `${envConfig.apiUrl}/admin/products`,
           body: (actor) => ({
             name: `Matrix Product ${actor} ${Date.now()}`,
             storeId: "store-mock-1",
@@ -560,7 +560,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "PUT",
-          url: "http://localhost:4000/api/v1/admin/products/prod-mock-1",
+          url: `${envConfig.apiUrl}/admin/products/prod-mock-1`,
           body: { name: "Pro Running Sneakers" },
         },
         { anonymous: [401], customer: [403], storeManager: [200], superAdmin: [200] }
@@ -572,7 +572,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "PUT",
-          url: "http://localhost:4000/api/v1/admin/products/prod-mock-draft-1",
+          url: `${envConfig.apiUrl}/admin/products/prod-mock-draft-1`,
           body: { isActive: true },
         },
         { anonymous: [401], customer: [403], storeManager: [200], superAdmin: [200] }
@@ -584,7 +584,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "DELETE",
-          url: "http://localhost:4000/api/v1/admin/products/prod-mock-3",
+          url: `${envConfig.apiUrl}/admin/products/prod-mock-3`,
         },
         { anonymous: [401], customer: [403], storeManager: [200, 204], superAdmin: [200, 204, 404] }
       );
@@ -595,7 +595,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "POST",
-          url: "http://localhost:4000/api/v1/admin/categories",
+          url: `${envConfig.apiUrl}/admin/categories`,
           body: (actor) => ({ name: `RBAC Cat ${actor} ${Date.now()}`, storeId: "store-mock-1" }),
         },
         { anonymous: [401], customer: [403], storeManager: [200, 201], superAdmin: [200, 201] }
@@ -608,7 +608,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "DELETE",
-          url: "http://localhost:4000/api/v1/admin/categories/cat-empty-rbac",
+          url: `${envConfig.apiUrl}/admin/categories/cat-empty-rbac`,
         },
         { anonymous: [401], customer: [403], storeManager: [200, 204], superAdmin: [200, 204, 404] }
       );
@@ -619,7 +619,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "GET",
-          url: "http://localhost:4000/api/v1/admin/orders",
+          url: `${envConfig.apiUrl}/admin/orders`,
         },
         { anonymous: [401], customer: [403], storeManager: [200], superAdmin: [200] }
       );
@@ -630,7 +630,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "PATCH",
-          url: "http://localhost:4000/api/v1/admin/orders/order-mock-1/status",
+          url: `${envConfig.apiUrl}/admin/orders/order-mock-1/status`,
           body: { status: "RECEIVED" },
         },
         { anonymous: [401], customer: [403], storeManager: [200], superAdmin: [200, 400] }
@@ -642,7 +642,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "GET",
-          url: "http://localhost:4000/api/v1/admin/users",
+          url: `${envConfig.apiUrl}/admin/users`,
         },
         { anonymous: [401], customer: [403], storeManager: [403], superAdmin: [200] }
       );
@@ -653,7 +653,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "POST",
-          url: "http://localhost:4000/api/v1/admin/users",
+          url: `${envConfig.apiUrl}/admin/users`,
           body: { email: `new-sa-${Date.now()}@aurazone.com`, password: "Password@123", role: "STORE_MANAGER" },
         },
         { anonymous: [401], customer: [403], storeManager: [403], superAdmin: [200, 201] }
@@ -665,7 +665,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "PUT",
-          url: "http://localhost:4000/api/v1/admin/users/user-manager-mock",
+          url: `${envConfig.apiUrl}/admin/users/user-manager-mock`,
           body: { role: "SUPER_ADMIN" },
         },
         { anonymous: [401], customer: [403], storeManager: [403], superAdmin: [200] }
@@ -677,7 +677,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
         page,
         {
           method: "DELETE",
-          url: "http://localhost:4000/api/v1/admin/users/user-manager-mock",
+          url: `${envConfig.apiUrl}/admin/users/user-manager-mock`,
         },
         { anonymous: [401], customer: [403], storeManager: [403], superAdmin: [200, 204] }
       );
@@ -698,7 +698,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "domcontentloaded" });
 
       const custToken = NetworkMockHelper.createMockJwt(mockCustomerUser);
-      const res = await callApiWithToken(page, "GET", "http://localhost:4000/api/v1/admin/orders", custToken);
+      const res = await callApiWithToken(page, "GET", `${envConfig.apiUrl}/admin/orders`, custToken);
       expect(res.status).toBe(403);
     });
 
@@ -719,7 +719,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await expect(dashboard.navUsers).not.toBeVisible();
 
       // Backend API also enforces 403
-      const res = await callApiWithToken(page, "GET", "http://localhost:4000/api/v1/admin/users");
+      const res = await callApiWithToken(page, "GET", `${envConfig.apiUrl}/admin/users`);
       expect(res.status).toBe(403);
     });
 
@@ -727,7 +727,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER", sharedState });
       await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const res = await callApiWithToken(page, "PUT", "http://localhost:4000/api/v1/admin/profile", undefined, {
+      const res = await callApiWithToken(page, "PUT", `${envConfig.apiUrl}/admin/profile`, undefined, {
         fullName: "Store Manager",
         role: "SUPER_ADMIN",
       });
@@ -740,7 +740,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await NetworkMockHelper.mockAdminPanel(page, { authenticated: false, sharedState });
       await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
 
-      await expect(page).toHaveURL(/localhost:3001\/login/);
+      await expect(page).toHaveURL(envConfig.adminLoginRegex);
     });
 
     test("[TC-AZ-480] Role stored in token matches role in database after login", { tag: ["@admin", "@security", "@tc-az-480"] }, async ({ page }) => {
@@ -748,7 +748,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       const loginPage = new AdminLoginPage(page);
       await loginPage.navigate();
       await loginPage.login("manager@aurazone.com", "Admin@123");
-      await expect(page).toHaveURL(/localhost:3001\/?$/);
+      await expect(page).toHaveURL(envConfig.adminHomeRegex);
 
       const token = await page.evaluate(() => localStorage.getItem("accessToken"));
       expect(token).toBeTruthy();
@@ -761,7 +761,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER", sharedState });
       await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const res = await callApiWithToken(page, "GET", "http://localhost:4000/api/v1/admin/users");
+      const res = await callApiWithToken(page, "GET", `${envConfig.apiUrl}/admin/users`);
       expect(res.status).toBe(403);
       expect(res.json.message).toBe("Forbidden");
       expect(JSON.stringify(res.json)).not.toMatch(/admin@aurazone\.com|stack|prisma|sql/i);
@@ -790,7 +790,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await NetworkMockHelper.mockCustomerSite(custPage, { sharedState });
       await custPage.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const regRes = await callApiWithToken(custPage, "POST", "http://localhost:4000/api/v1/auth/signup", undefined, {
+      const regRes = await callApiWithToken(custPage, "POST", `${envConfig.apiUrl}/auth/signup`, undefined, {
         fullName: "Escalate Attacker",
         email: "attacker@example.com",
         password: "Password@123",
@@ -806,7 +806,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       const adminRes = await callApiWithToken(
         page,
         "GET",
-        "http://localhost:4000/api/v1/admin/users",
+        `${envConfig.apiUrl}/admin/users`,
         regRes.json.data.accessToken
       );
       expect(adminRes.status).toBe(403);
@@ -817,7 +817,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await NetworkMockHelper.mockCustomerSite(custPage, { sharedState });
       await custPage.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const res = await callApiWithToken(custPage, "POST", "http://localhost:4000/api/v1/auth/signup", undefined, {
+      const res = await callApiWithToken(custPage, "POST", `${envConfig.apiUrl}/auth/signup`, undefined, {
         fullName: "Fake Admin",
         email: "fakeadmin@example.com",
         password: "Password@123",
@@ -839,7 +839,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER", sharedState });
       await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const res = await callApiWithToken(page, "GET", "http://localhost:4000/api/v1/admin/users/user-admin-mock");
+      const res = await callApiWithToken(page, "GET", `${envConfig.apiUrl}/admin/users/user-admin-mock`);
       expect(res.status).toBe(403);
       expect(res.json.data).toBeUndefined();
     });
@@ -896,7 +896,7 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
     test("[TC-AZ-488] RBAC after role removal: Store Manager downgraded to Customer-like state (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-488"] }, async ({ page }) => {
       await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "CUSTOMER", sharedState });
       await page.goto(`${envConfig.adminWebUrl}/users`, { waitUntil: "domcontentloaded" });
-      await expect(page).toHaveURL(/localhost:3001\/login|localhost:3001/);
+      await expect(page).toHaveURL(new RegExp(envConfig.adminHost));
     });
 
     test("[TC-AZ-490] Demoting an administrator asks for confirmation (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-490"] }, async ({ page }) => {

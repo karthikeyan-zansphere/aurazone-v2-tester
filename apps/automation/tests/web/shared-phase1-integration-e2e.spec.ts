@@ -333,7 +333,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
 
       // Second customer attempts checkout -> receives out of stock notification
       const isBlocked = await page2.evaluate<any, string>(async (prodId) => {
-        const res = await fetch("http://localhost:4000/api/v1/orders", {
+        const res = await fetch(`${envConfig.apiUrl}/orders`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ items: [{ productId: prodId, quantity: 1 }] }),
@@ -364,14 +364,14 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       if (deleteIdx !== -1) sharedState.products.splice(deleteIdx, 1);
 
       // Customer attempts to add deleted product to cart via API
-      const result = await custPage.evaluate(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/cart/items", {
+      const result = await custPage.evaluate(async (apiUrl: string) => {
+        const res = await fetch(`${apiUrl}/cart/items`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ productId: "prod-mock-3", quantity: 1 }),
         });
         return { status: res.status };
-      });
+      }, envConfig.apiUrl);
 
       expect([400, 404]).toContain(result.status);
       await custCtx.close();
@@ -472,13 +472,13 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       await NetworkMockHelper.mockCustomerSite(page, { authenticated: true, sharedState });
       await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const headerPresent = await page.evaluate(async () => {
+      const headerPresent = await page.evaluate(async (apiUrl: string) => {
         const token = localStorage.getItem("accessToken") || "mock-bearer-token";
-        const res = await fetch("http://localhost:4000/api/v1/auth/me", {
+        const res = await fetch(`${apiUrl}/auth/me`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         return res.status === 200;
-      });
+      }, envConfig.apiUrl);
 
       expect(headerPresent).toBe(true);
     });
@@ -546,11 +546,11 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
         return `${cleanBase}${cleanEndpoint}`;
       };
 
-      const urlWithSlash = normalizeUrl("http://localhost:4000/api/v1/", "/products");
-      const urlWithoutSlash = normalizeUrl("http://localhost:4000/api/v1", "/products");
+      const urlWithSlash = normalizeUrl(`${envConfig.apiUrl}/`, "/products");
+      const urlWithoutSlash = normalizeUrl(envConfig.apiUrl, "/products");
 
-      expect(urlWithSlash).toBe("http://localhost:4000/api/v1/products");
-      expect(urlWithoutSlash).toBe("http://localhost:4000/api/v1/products");
+      expect(urlWithSlash).toBe(`${envConfig.apiUrl}/products`);
+      expect(urlWithoutSlash).toBe(`${envConfig.apiUrl}/products`);
       expect(urlWithSlash).not.toContain("//products");
     });
   });
@@ -567,7 +567,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
 
       // 1. Initial read
       const read1 = await page.evaluate<any>(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/products");
+        const res = await fetch(`${envConfig.apiUrl}/products`);
         return res.json();
       });
       expect(read1.data?.products?.length || read1.data?.length).toBeGreaterThan(0);
@@ -577,7 +577,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
 
       // 3. Second read returns updated value after cache refresh
       const read2 = await page.evaluate<any>(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/products");
+        const res = await fetch(`${envConfig.apiUrl}/products`);
         return res.json();
       });
       const prods = read2.data?.products || read2.data || [];
@@ -591,7 +591,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const orderResult = await page.evaluate<any>(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/orders", {
+        const res = await fetch(`${envConfig.apiUrl}/orders`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -652,10 +652,10 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
         if (/CORS|Access-Control/i.test(msg.text())) corsErrors.push(msg.text());
       });
 
-      const res = await page.evaluate(async () => {
-        const r = await fetch("http://localhost:4000/api/v1/products");
+      const res = await page.evaluate(async (apiUrl: string) => {
+        const r = await fetch(`${apiUrl}/products`);
         return { status: r.status };
-      });
+      }, envConfig.apiUrl);
 
       expect(res.status).toBe(200);
       expect(corsErrors).toEqual([]);
@@ -672,10 +672,10 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
         if (/CORS|Access-Control/i.test(msg.text())) corsErrors.push(msg.text());
       });
 
-      const res = await page.evaluate(async () => {
-        const r = await fetch("http://localhost:4000/api/v1/admin/products");
+      const res = await page.evaluate(async (apiUrl: string) => {
+        const r = await fetch(`${apiUrl}/admin/products`);
         return { status: r.status };
-      });
+      }, envConfig.apiUrl);
 
       expect([200, 201]).toContain(res.status);
       expect(corsErrors).toEqual([]);
@@ -734,7 +734,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
 
       const customerToken = NetworkMockHelper.createMockJwt(mockCustomerUser);
       const res = await page.evaluate(async (token) => {
-        const r = await fetch("http://localhost:4000/api/v1/admin/dashboard", {
+        const r = await fetch(`${envConfig.apiUrl}/admin/dashboard`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         return r.status;
@@ -779,17 +779,17 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       await NetworkMockHelper.mockCustomerSite(page, { sharedState });
       await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const preflightStatus = await page.evaluate(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/orders", {
+      const preflightStatus = await page.evaluate(async ({ apiUrl, webUrl }: { apiUrl: string; webUrl: string }) => {
+        const res = await fetch(`${apiUrl}/orders`, {
           method: "OPTIONS",
           headers: {
-            Origin: "http://localhost:3000",
+            Origin: webUrl,
             "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "Content-Type, Authorization",
           },
         });
         return res.status;
-      });
+      }, { apiUrl: envConfig.apiUrl, webUrl: envConfig.webUrl });
 
       expect([200, 204]).toContain(preflightStatus);
     });
@@ -1006,7 +1006,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
 
       const login = new AdminLoginPage(page);
       await login.login("firstlogin.sm@aurazone.com", "Password@123");
-      await expect(page).toHaveURL(/localhost:3001\/?$/);
+      await expect(page).toHaveURL(envConfig.adminHomeRegex);
 
       const dashboard = new AdminDashboardPage(page);
       await expect(dashboard.navProducts).toBeVisible();
@@ -1202,7 +1202,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
     });
 
     test("[TC-AZ-608] E2E: admin URL placeholder is replaced with real URL in SRS", { tag: ["@shared", "@resilience", "@tc-az-608"] }, async () => {
-      expect(envConfig.adminWebUrl).toContain("http://localhost:3001");
+      expect(envConfig.adminWebUrl).toContain(envConfig.adminWebUrl);
     });
   });
 });

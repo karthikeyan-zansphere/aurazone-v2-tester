@@ -1,4 +1,5 @@
 import { test, expect } from "../../src/fixtures/test-fixtures.js";
+import { envConfig } from "../../src/config/env.config.js";
 import { HomePage } from "../../src/pages/customer/home.page.js";
 import { CatalogPage } from "../../src/pages/customer/catalog.page.js";
 import { mockProducts, mockCategories } from "../../src/mocks/mock-data.js";
@@ -18,7 +19,7 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       await homePage.navigate();
       const title = await homePage.getTitle();
       expect(title).toBeDefined();
-      expect(page.url()).toContain("localhost:3000");
+      expect(page.url()).toContain(envConfig.webHost);
     });
 
     test("[TC-AZ-142] Storefront calls the API under /api/v1 path", { tag: ["@customer", "@tc-az-142"] }, async ({ page }) => {
@@ -30,7 +31,7 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
     });
 
     test("[TC-AZ-144] Storefront runs locally on port 3000", { tag: ["@customer", "@tc-az-144"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000", { waitUntil: "domcontentloaded" });
+      await page.goto(envConfig.webUrl, { waitUntil: "domcontentloaded" });
       expect(page.url()).toContain(":3000");
     });
   });
@@ -416,13 +417,13 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       await page.route("**/api/v1/**", async (route) => {
         await route.abort("failed");
       });
-      await page.goto("http://localhost:3000/products", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("body")).toBeVisible();
       await expect(page.locator("[data-testid='product-card']")).toHaveCount(0);
     });
 
     test("[TC-AZ-145] Unknown storefront URL shows not-found page", { tag: ["@customer", "@tc-az-145"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/this-route-does-not-exist-999", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/this-route-does-not-exist-999`, { waitUntil: "domcontentloaded" });
       await expect(page.getByText(/404|not found/i).first()).toBeVisible();
     });
 

@@ -461,7 +461,7 @@ test.describe("Phase 5 (Shared & Cross-Site): Database, Operations & Performance
     });
 
     test("[TC-AZ-756] Missing NEXT_PUBLIC_API_URL in a frontend", { tag: ["@shared", "@ops", "@tc-az-756"] }, async () => {
-      const fallback = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+      const fallback = process.env.NEXT_PUBLIC_API_URL || envConfig.apiUrl;
       expect(fallback).toContain("/api/v1");
     });
 

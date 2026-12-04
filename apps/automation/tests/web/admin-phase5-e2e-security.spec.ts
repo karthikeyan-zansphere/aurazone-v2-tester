@@ -47,7 +47,7 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
 
       const loginPage = new AdminLoginPage(smPage);
       await loginPage.login("e2e.sm@aurazone.com", "Password@123");
-      await expect(smPage).toHaveURL(/localhost:3001\/?$/);
+      await expect(smPage).toHaveURL(envConfig.adminHomeRegex);
 
       // 3. Store Manager creates a product
       const productsPage = new AdminProductsPage(smPage);
@@ -95,7 +95,7 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
 
       const loginPage = new AdminLoginPage(downgradedPage);
       await loginPage.login("sa2@aurazone.com", "Password@123");
-      await expect(downgradedPage).toHaveURL(/localhost:3001\/?$/);
+      await expect(downgradedPage).toHaveURL(envConfig.adminHomeRegex);
 
       // 3. /users is denied, but /products still works
       const downgradedUsersPage = new AdminUsersPage(downgradedPage);
@@ -147,10 +147,10 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
 
       const verbs = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
       const endpoints = [
-        "http://localhost:4000/api/v1/admin/products",
-        "http://localhost:4000/api/v1/admin/categories",
-        "http://localhost:4000/api/v1/admin/orders",
-        "http://localhost:4000/api/v1/admin/users",
+        `${envConfig.apiUrl}/admin/products`,
+        `${envConfig.apiUrl}/admin/categories`,
+        `${envConfig.apiUrl}/admin/orders`,
+        `${envConfig.apiUrl}/admin/users`,
       ];
 
       for (const endpoint of endpoints) {
@@ -223,7 +223,7 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
 
       // Immediately perform valid login -> API remains stable and login succeeds
       await loginPage.login("admin@aurazone.com", "Admin@123");
-      await expect(page).toHaveURL(/localhost:3001\/?$/);
+      await expect(page).toHaveURL(envConfig.adminHomeRegex);
 
       const dashboard = new AdminDashboardPage(page);
       await expect(dashboard.navUsers).toBeVisible();
@@ -238,7 +238,7 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
 
       // 1. Admin list includes draft products
       const adminProducts = await page.evaluate<any, string>(async (token) => {
-        const res = await fetch("http://localhost:4000/api/v1/admin/products", {
+        const res = await fetch(`${envConfig.apiUrl}/admin/products`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         return res.json();
@@ -249,7 +249,7 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
 
       // 2. Anonymous public product list never leaks draft products
       const publicProducts = await page.evaluate<any>(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/products");
+        const res = await fetch(`${envConfig.apiUrl}/products`);
         return res.json();
       });
 

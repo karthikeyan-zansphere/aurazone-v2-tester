@@ -9,13 +9,30 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, "../../.env.test") });
 dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
 
+const webUrl = (process.env.TEST_WEB_URL || process.env.CUSTOMER_URL || "http://localhost:3000").replace(/\/$/, "");
+const adminWebUrl = (process.env.TEST_ADMIN_URL || process.env.ADMIN_URL || "http://localhost:3001").replace(/\/$/, "");
+const apiUrl = (process.env.TEST_API_URL || `http://localhost:${process.env.PORT || 4000}/api/v1`).replace(/\/$/, "");
+const sharedWebUrl = (process.env.TEST_SHARED_URL || webUrl).replace(/\/$/, "");
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const envConfig = {
   env: process.env.TEST_ENV || "local",
-  
+  useMocks: process.env.USE_MOCKS !== "false",
+
   // Base Service URLs
-  apiUrl: process.env.TEST_API_URL || `http://localhost:${process.env.PORT || 4000}/api/v1`,
-  webUrl: process.env.TEST_WEB_URL || process.env.CUSTOMER_URL || "http://localhost:3000",
-  adminWebUrl: process.env.TEST_ADMIN_URL || process.env.ADMIN_URL || "http://localhost:3001",
+  apiUrl,
+  webUrl,
+  adminWebUrl,
+  sharedWebUrl,
+
+  // Host & URL Regex Matchers (domain-agnostic)
+  webHost: new URL(webUrl).host,
+  adminHost: new URL(adminWebUrl).host,
+  webHomeRegex: new RegExp(`^${escapeRegex(webUrl)}/?$`),
+  adminHomeRegex: new RegExp(`^${escapeRegex(adminWebUrl)}/?$`),
+  adminLoginRegex: new RegExp(`${escapeRegex(adminWebUrl)}/login`),
+  adminOrdersRegex: new RegExp(`${escapeRegex(adminWebUrl)}/orders`),
 
   // Authentication secrets
   jwtSecret: process.env.JWT_SECRET || process.env.ACCESS_TOKEN_SECRET || "dev-jwt-secret-change-in-production-aurazone-v2",

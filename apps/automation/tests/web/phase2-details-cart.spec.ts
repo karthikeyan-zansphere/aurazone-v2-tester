@@ -1,4 +1,5 @@
 import { test, expect } from "../../src/fixtures/test-fixtures.js";
+import { envConfig } from "../../src/config/env.config.js";
 import { ProductDetailPage } from "../../src/pages/customer/product-detail.page.js";
 import { CartPage } from "../../src/pages/customer/cart.page.js";
 import { mockProducts } from "../../src/mocks/mock-data.js";
@@ -94,7 +95,7 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
     });
 
     test("[TC-AZ-201] Details page deep link opens directly", { tag: ["@customer", "@tc-az-201"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/product/classic-white-tshirt", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/product/classic-white-tshirt`, { waitUntil: "domcontentloaded" });
       await expect(page).toHaveURL(/\/product\/classic-white-tshirt/);
 
       const title = page.locator("[data-testid='product-title'], h1");

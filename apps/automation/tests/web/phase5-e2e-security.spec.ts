@@ -1,4 +1,5 @@
 import { test, expect } from "../../src/fixtures/test-fixtures.js";
+import { envConfig } from "../../src/config/env.config.js";
 import AxeBuilder from "@axe-core/playwright";
 import { CatalogPage } from "../../src/pages/customer/catalog.page.js";
 import { ProductDetailPage } from "../../src/pages/customer/product-detail.page.js";
@@ -41,16 +42,16 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
   // ============================================================================
   test.describe("1. Storefront Navigation & Edge Controls", () => {
     test("[TC-AZ-328] Logo link returns to home", { tag: ["@customer", "@tc-az-328"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/products", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
       const logo = page.locator("header a:has-text('AuraZone')");
       await expect(logo).toBeVisible();
       await logo.click();
-      await expect(page).toHaveURL(/localhost:3000\/?$/);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
     });
 
     test("[TC-AZ-329] Header shows Login/Register when logged out", { tag: ["@customer", "@tc-az-329"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: false });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       await expect(page.locator("[data-testid='navbar-account-link']")).toBeVisible();
       await expect(page.locator("[data-testid='user-menu-btn']")).toHaveCount(0);
@@ -58,7 +59,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-330] Header shows account menu when logged in", { tag: ["@customer", "@tc-az-330"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const userBtn = page.locator("[data-testid='user-menu-btn']");
       await expect(userBtn).toBeVisible();
@@ -68,7 +69,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
     });
 
     test("[TC-AZ-331] Cart link navigates to cart", { tag: ["@customer", "@tc-az-331"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
       const cartLink = page.locator("[data-testid='navbar-cart-btn']");
       await expect(cartLink).toBeVisible();
       await cartLink.click();
@@ -84,7 +85,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
     });
 
     test("[TC-AZ-332] Footer links work", { tag: ["@customer", "@tc-az-332"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
       const footer = page.locator("footer");
       await expect(footer).toBeVisible();
 
@@ -104,7 +105,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       const breadcrumbHome = page.locator("nav").getByRole("link", { name: "Home" }).first();
       await expect(breadcrumbHome).toBeVisible();
       await breadcrumbHome.click();
-      await expect(page).toHaveURL(/localhost:3000\/?$/);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
     });
 
     test("[TC-AZ-339] Rapid plus-button clicks end at the correct quantity", { tag: ["@customer", "@edge", "@tc-az-339"] }, async ({ page }) => {
@@ -141,13 +142,13 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       const loginPage = new CustomerLoginPage(pageB);
       await loginPage.navigate();
       await loginPage.login("dual.user@example.com", "Password@123");
-      await expect(pageB).toHaveURL(/localhost:3000\/?$/);
+      await expect(pageB).toHaveURL(envConfig.webHomeRegex);
       await contextB.close();
     });
 
     test("[TC-AZ-346] Removing stored token forces logged-out state", { tag: ["@customer", "@edge", "@tc-az-346"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-testid='user-menu-btn']")).toBeVisible();
 
       // Simulate token clearing and auth route expiration
@@ -212,10 +213,10 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       const loginPage = new CustomerLoginPage(page);
       await loginPage.navigate();
       await loginPage.login("arjun.patel@example.com", "Customer@123");
-      await expect(page).toHaveURL(/localhost:3000\/?$/);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
 
       // Step 2: View previous orders and navigate to reorder
-      await page.goto("http://localhost:3000/orders/order-mock-1", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/orders/order-mock-1`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-testid='order-detail-number']")).toBeVisible();
       await expect(page.locator("button:has-text('Buy Again')")).toBeVisible();
     });
@@ -297,7 +298,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-556] E2E: logout during shopping and resume", { tag: ["@customer", "@tc-az-556"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-testid='user-menu-btn']")).toBeVisible();
 
       // Logout
@@ -318,12 +319,12 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
         email: "storefront.user@example.com",
         password: "Password@123",
       });
-      await expect(page).toHaveURL(/\/verify|localhost:3000\/?$/);
+      await expect(page).toHaveURL(new RegExp(`/verify|${envConfig.webHost}/?$`));
 
       const loginPage = new CustomerLoginPage(page);
       await loginPage.navigate();
       await loginPage.login("storefront.user@example.com", "Password@123");
-      await expect(page).toHaveURL(/localhost:3000\/?$/);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
     });
   });
 
@@ -424,7 +425,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
         await route.fulfill({ status: 403, json: { success: false, message: "Forbidden" } });
       });
 
-      await page.goto("http://localhost:3000/orders/other-customer-secret-order", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/orders/other-customer-secret-order`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-testid='order-not-found']")).toBeVisible();
     });
 
@@ -434,7 +435,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       });
 
       // Browser handles forbidden mutation safely
-      const response = await page.request.delete("http://localhost:4000/api/v1/cart/items/other-cust-item").catch(() => null);
+      const response = await page.request.delete(`${envConfig.apiUrl}/cart/items/other-cust-item`).catch(() => null);
       if (response) {
         expect([401, 403, 404]).toContain(response.status());
       }
@@ -443,7 +444,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
     test("[TC-AZ-637] IDOR: customer updates another customer's profile", { tag: ["@customer", "@security", "@tc-az-637"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
       // Profile endpoint is strictly self-scoped (/profile)
-      await page.goto("http://localhost:3000/profile?targetUserId=victim-id", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/profile?targetUserId=victim-id`, { waitUntil: "domcontentloaded" });
       const emailInput = page.locator("[data-testid='profile-email-input']");
       await expect(emailInput).toHaveValue(mockCustomerUser.email);
     });
@@ -504,7 +505,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
     });
 
     test("[TC-AZ-647] Security headers present on storefront", { tag: ["@customer", "@security", "@tc-az-647"] }, async ({ page }) => {
-      const response = await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      const response = await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
       expect(response).not.toBeNull();
       const headers = response!.headers();
 
@@ -519,7 +520,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
   test.describe("5. Responsive Layout", () => {
     test("[TC-AZ-705] Customer app at 320px mobile width", { tag: ["@customer", "@ui", "@tc-az-705"] }, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const header = page.locator("header");
       await expect(header).toBeVisible();
@@ -530,7 +531,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-706] Customer app at 375px mobile width", { tag: ["@customer", "@ui", "@tc-az-706"] }, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const logo = page.locator("header a:has-text('AuraZone')");
       await expect(logo).toBeVisible();
@@ -538,7 +539,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-707] Customer app at 768px tablet width", { tag: ["@customer", "@ui", "@tc-az-707"] }, async ({ page }) => {
       await page.setViewportSize({ width: 768, height: 1024 });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const header = page.locator("header");
       await expect(header).toBeVisible();
@@ -546,7 +547,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-708] Customer app at 1280px desktop width", { tag: ["@customer", "@ui", "@tc-az-708"] }, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const desktopNav = page.locator("nav.hidden.md\\:flex");
       await expect(desktopNav).toBeVisible();
@@ -554,7 +555,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-709] Customer app at 1920px wide screen", { tag: ["@customer", "@ui", "@tc-az-709"] }, async ({ page }) => {
       await page.setViewportSize({ width: 1920, height: 1080 });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const container = page.locator(".section-container, header").first();
       await expect(container).toBeVisible();
@@ -562,7 +563,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-710] Customer app in landscape phone orientation", { tag: ["@customer", "@ui", "@tc-az-710"] }, async ({ page }) => {
       await page.setViewportSize({ width: 667, height: 375 });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const header = page.locator("header");
       await expect(header).toBeVisible();
@@ -570,7 +571,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-714] Customer app at 200% browser zoom", { tag: ["@customer", "@ui", "@tc-az-714"] }, async ({ page }) => {
       await page.setViewportSize({ width: 640, height: 480 });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const header = page.locator("header");
       await expect(header).toBeVisible();
@@ -578,7 +579,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-715] Mobile navigation menu opens and closes", { tag: ["@customer", "@ui", "@tc-az-715"] }, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 });
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const menuBtn = page.locator("[data-testid='mobile-menu-btn']");
       await expect(menuBtn).toBeVisible();
@@ -638,7 +639,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
     });
 
     test("[TC-AZ-731] Automated accessibility scan (axe) on storefront", { tag: ["@customer", "@a11y", "@tc-az-731"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       const accessibilityScanResults = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa"])

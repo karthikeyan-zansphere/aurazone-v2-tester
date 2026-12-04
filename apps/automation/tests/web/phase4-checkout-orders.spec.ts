@@ -1,4 +1,5 @@
 import { test, expect } from "../../src/fixtures/test-fixtures.js";
+import { envConfig } from "../../src/config/env.config.js";
 import { CheckoutPage } from "../../src/pages/customer/checkout.page.js";
 import { CustomerOrdersPage } from "../../src/pages/customer/orders.page.js";
 import { mockCustomerUser, mockOrders, mockCart, mockEmptyCart } from "../../src/mocks/mock-data.js";
@@ -251,7 +252,7 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
         await route.continue();
       });
 
-      await page.goto("http://localhost:3000/order-confirmation/mock-track-token-1", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/order-confirmation/mock-track-token-1`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-testid='order-confirmation-title']")).toBeVisible();
 
       await page.reload({ waitUntil: "domcontentloaded" });
@@ -285,14 +286,14 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
     });
 
     test("[TC-AZ-306] Order includes all cart line items", { tag: ["@customer", "@tc-az-306"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/order-confirmation/mock-track-token-1", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/order-confirmation/mock-track-token-1`, { waitUntil: "domcontentloaded" });
 
       await expect(page.getByText(mockOrders[0].items[0].productName)).toBeVisible();
       await expect(page.getByText(`Qty: ${mockOrders[0].items[0].quantity}`)).toBeVisible();
     });
 
     test("[TC-AZ-307] Order price is fixed at the time of purchase", { tag: ["@customer", "@tc-az-307"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/order-confirmation/mock-track-token-1", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/order-confirmation/mock-track-token-1`, { waitUntil: "domcontentloaded" });
 
       await expect(page.locator("[data-testid='order-confirmation-total']")).toContainText(
         Number(mockOrders[0].totalAmount).toLocaleString()
@@ -397,14 +398,14 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       expect(submittedPaymentMethod).toBe("COD");
 
       // 3. Verify Online Payment (Razorpay) sandbox API payload contract
-      const rzpOrder: any = await page.evaluate(async () => {
-        const res = await fetch("http://localhost:4000/api/v1/payments/create-order", {
+      const rzpOrder: any = await page.evaluate(async (apiUrl: string) => {
+        const res = await fetch(`${apiUrl}/payments/create-order`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ orderNumber: "AZ-2026-MOCK-001" }),
         });
         return res.json();
-      });
+      }, envConfig.apiUrl);
       expect(rzpOrder.success).toBe(true);
       expect(rzpOrder.data?.razorpayOrderId).toBeTruthy();
       expect(rzpOrder.data?.currency).toBe("INR");
@@ -420,7 +421,7 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
     });
 
     test("[TC-AZ-342] Order confirmation shows an order reference", { tag: ["@customer", "@tc-az-342"] }, async ({ page }) => {
-      await page.goto("http://localhost:3000/order-confirmation/mock-track-token-1", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/order-confirmation/mock-track-token-1`, { waitUntil: "domcontentloaded" });
 
       const orderRef = page.locator("[data-testid='order-confirmation-number']");
       await expect(orderRef).toBeVisible();
@@ -494,7 +495,7 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       targetOrder.totalAmount = 7797;
       await mockCustomerSite({ sharedState, authenticated: true });
 
-      await page.goto(`http://localhost:3000/orders/${targetOrder.id}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/orders/${targetOrder.id}`, { waitUntil: "domcontentloaded" });
 
       await expect(page.locator("[data-testid='order-detail-number']")).toContainText(targetOrder.orderNumber);
       await expect(page.getByText("Purchased Items (2)")).toBeVisible();
@@ -509,7 +510,7 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
 
     test("[TC-AZ-318] Order status shown matches admin-updated status", { tag: ["@customer", "@tc-az-318"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
-      await page.goto("http://localhost:3000/orders/order-mock-1", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/orders/order-mock-1`, { waitUntil: "domcontentloaded" });
 
       const statusBadge = page.locator("[data-testid='order-detail-status']");
       await expect(statusBadge).toBeVisible();
@@ -535,13 +536,13 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
         await route.fulfill({ status: 404, json: { success: false, message: "Order not found" } });
       });
 
-      await page.goto("http://localhost:3000/orders/other-customer-order", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/orders/other-customer-order`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-testid='order-not-found']")).toBeVisible();
     });
 
     test("[TC-AZ-321] Order details with non-existent ID", { tag: ["@customer", "@tc-az-321"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
-      await page.goto("http://localhost:3000/orders/non-existent-order-id-999", { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/orders/non-existent-order-id-999`, { waitUntil: "domcontentloaded" });
 
       await expect(page.locator("[data-testid='order-not-found']")).toBeVisible();
       await expect(page.getByText("Order not found")).toBeVisible();
@@ -662,7 +663,7 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
 
     test("[TC-AZ-327] Order date and time are displayed correctly (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-327"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
-      await page.goto(`http://localhost:3000/orders/${mockOrders[0].id}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/orders/${mockOrders[0].id}`, { waitUntil: "domcontentloaded" });
 
       await expect(page.getByText(/Placed on/i)).toBeVisible();
     });
