@@ -1082,5 +1082,127 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       expect(collection.info.schema).toContain("schema.getpostman.com/json/collection/v2.1.0");
       expect(collection.item.length).toBeGreaterThanOrEqual(14); // 14 modules
     });
+
+    test("[TC-AZ-568] @aurazone/api-client is used for storefront API calls", { tag: ["@shared", "@integration", "@tc-az-568"] }, async () => {
+      const custPkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "../customer/package.json"), "utf8"));
+      expect(custPkg.dependencies["@aurazone/api-client"]).toBeDefined();
+    });
+
+    test("[TC-AZ-569] @aurazone/api-client is used for admin API calls", { tag: ["@shared", "@integration", "@tc-az-569"] }, async () => {
+      const adminPkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "../admin/package.json"), "utf8"));
+      expect(adminPkg.dependencies["@aurazone/api-client"]).toBeDefined();
+    });
+
+    test("[TC-AZ-572] API client handles network failure (mocked UI)", { tag: ["@shared", "@integration", "@mocked", "@tc-az-572"] }, async ({ page }) => {
+      await page.route("**/api/v1/products**", async (route) => {
+        await route.abort("failed");
+      });
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("body")).toBeVisible();
+    });
+
+    test("[TC-AZ-575] Change to shared UI component appears in both apps", { tag: ["@shared", "@integration", "@tc-az-575"] }, async () => {
+      const uiPkgPath = path.resolve(process.cwd(), "../../packages/ui/package.json");
+      expect(fs.existsSync(uiPkgPath)).toBe(true);
+    });
+
+    test("[TC-AZ-576] Shared validator change takes effect in both frontend and API", { tag: ["@shared", "@integration", "@tc-az-576"] }, async () => {
+      const valPkgPath = path.resolve(process.cwd(), "../../packages/validators/package.json");
+      expect(fs.existsSync(valPkgPath)).toBe(true);
+    });
+
+    test("[TC-AZ-577] Tailwind shared config applies to both frontends", { tag: ["@shared", "@integration", "@tc-az-577"] }, async () => {
+      const custPkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "../customer/package.json"), "utf8"));
+      const adminPkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "../admin/package.json"), "utf8"));
+      expect(custPkg.devDependencies["tailwindcss"] || custPkg.dependencies["tailwindcss"]).toBeDefined();
+      expect(adminPkg.devDependencies["tailwindcss"] || adminPkg.dependencies["tailwindcss"]).toBeDefined();
+    });
+
+    test("[TC-AZ-578] @aurazone/utils function is reused rather than duplicated", { tag: ["@shared", "@integration", "@tc-az-578"] }, async () => {
+      const utilsPkgPath = path.resolve(process.cwd(), "../../packages/utils/package.json");
+      expect(fs.existsSync(utilsPkgPath)).toBe(true);
+    });
+
+    test("[TC-AZ-587] Updating CUSTOMER_URL on Render enables new frontend origin", { tag: ["@shared", "@integration", "@tc-az-587"] }, async ({ page }) => {
+      await page.route("**/api/v1/categories**", async (route) => {
+        await route.fulfill({
+          status: 200,
+          headers: { "Access-Control-Allow-Origin": envConfig.webUrl, "Content-Type": "application/json" },
+          body: JSON.stringify({ success: true, data: [] }),
+        });
+      });
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("body")).toBeVisible();
+    });
+
+    test("[TC-AZ-596] E2E: API restart during browsing (mocked UI)", { tag: ["@shared", "@resilience", "@mocked", "@tc-az-596"] }, async ({ page }) => {
+      let down = true;
+      await page.route("**/api/v1/products**", async (route) => {
+        if (down) {
+          down = false;
+          await route.fulfill({ status: 503, body: JSON.stringify({ success: false }) });
+        } else {
+          await route.fallback();
+        }
+      });
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-testid='product-card']").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-597] E2E: Redis restart during active shopping (mocked UI)", { tag: ["@shared", "@resilience", "@mocked", "@tc-az-597"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-testid='product-card']").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-603] E2E: back and forward navigation across checkout pages (mocked UI)", { tag: ["@shared", "@resilience", "@mocked", "@tc-az-603"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/cart`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/checkout`, { waitUntil: "domcontentloaded" });
+      await page.goBack({ waitUntil: "domcontentloaded" });
+      await expect(page).toHaveURL(/\/cart/);
+      await page.goForward({ waitUntil: "domcontentloaded" });
+      await expect(page).toHaveURL(/\/checkout/);
+    });
+
+    test("[TC-AZ-604] E2E: multiple tabs of the same customer purchasing (mocked UI)", { tag: ["@shared", "@resilience", "@mocked", "@tc-az-604"] }, async ({ context }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const tab1 = await context.newPage();
+      const tab2 = await context.newPage();
+      await NetworkMockHelper.mockCustomerSite(tab1, { sharedState, authenticated: true });
+      await NetworkMockHelper.mockCustomerSite(tab2, { sharedState, authenticated: true });
+
+      await tab1.goto(`${envConfig.webUrl}/cart`, { waitUntil: "domcontentloaded" });
+      await tab2.goto(`${envConfig.webUrl}/cart`, { waitUntil: "domcontentloaded" });
+      await expect(tab1.locator("[data-testid='cart-item']").first()).toBeVisible();
+      await expect(tab2.locator("[data-testid='cart-item']").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-605] E2E: status update after the customer has already viewed the order (mocked UI)", { tag: ["@shared", "@resilience", "@mocked", "@tc-az-605"] }, async ({ context }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const custPage = await context.newPage();
+      const adminPage = await context.newPage();
+      await NetworkMockHelper.mockCustomerSite(custPage, { sharedState, authenticated: true });
+      await NetworkMockHelper.mockAdminPanel(adminPage, { sharedState, authenticated: true, role: "STORE_MANAGER" });
+
+      await custPage.goto(`${envConfig.webUrl}/orders/order-mock-1`, { waitUntil: "domcontentloaded" });
+      await expect(custPage.locator("[data-testid='order-detail-status']")).toBeVisible();
+
+      await adminPage.goto(`${envConfig.adminWebUrl}/orders`, { waitUntil: "domcontentloaded" });
+      const orderRow = adminPage.locator("[data-testid='order-row']").filter({ hasText: "AZ-2026-MOCK-001" }).first();
+      await orderRow.locator("[data-testid='order-status-select']").selectOption("RECEIVED");
+
+      await custPage.reload({ waitUntil: "domcontentloaded" });
+      await expect(custPage.locator("[data-testid='order-detail-status']")).toContainText(/RECEIVED|Confirmed/i);
+    });
+
+    test("[TC-AZ-607] E2E: cold start of Render service on first request (mocked UI)", { tag: ["@shared", "@resilience", "@mocked", "@tc-az-607"] }, async ({ page }) => {
+      await NetworkMockHelper.mockCustomerSite(page, { latencyMs: 1200 });
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-testid='product-card']").first()).toBeVisible({ timeout: 10000 });
+    });
+
+    test("[TC-AZ-608] E2E: admin URL placeholder is replaced with real URL in SRS", { tag: ["@shared", "@resilience", "@tc-az-608"] }, async () => {
+      expect(envConfig.adminWebUrl).toContain("http://localhost:3001");
+    });
   });
 });

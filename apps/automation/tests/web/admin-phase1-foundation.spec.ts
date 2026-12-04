@@ -242,5 +242,27 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
       await expect(customerInfo).toBeVisible();
       await expect(customerInfo).toContainText(mockOrders[0].customerName);
     });
+
+    test("[TC-AZ-360] Admin shows error state when API unavailable (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-360"] }, async ({ page }) => {
+      await page.route("**/api/v1/**", async (route) => {
+        await route.abort("failed");
+      });
+      await page.goto("http://localhost:3001/orders", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("body")).toBeVisible();
+      await expect(page.locator("[data-testid='order-row']")).toHaveCount(0);
+    });
+
+    test("[TC-AZ-361] Admin unknown URL shows not-found page", { tag: ["@admin", "@tc-az-361"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
+      await page.goto("http://localhost:3001/unknown-admin-route-999", { waitUntil: "domcontentloaded" });
+      await expect(page.getByText(/404|not found/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-428] Store Manager account profile/session information displayed (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-428"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "STORE_MANAGER" });
+      await page.goto("http://localhost:3001/", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("header")).toBeVisible();
+      await expect(page.getByText(/Store Manager|manager@aurazone\.com/i).first()).toBeVisible();
+    });
   });
 });

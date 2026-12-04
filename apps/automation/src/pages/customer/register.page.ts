@@ -19,13 +19,23 @@ export class CustomerRegisterPage extends BasePage {
 
   public override async navigate(): Promise<void> {
     await super.navigate();
-    await this.emailInput.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+    await this.emailInput.waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
+    await this.page.waitForTimeout(300);
   }
 
   public async register(data: { fullName?: string; email?: string; password?: string }): Promise<void> {
-    if (data.fullName !== undefined) await this.nameInput.fill(data.fullName);
-    if (data.email !== undefined) await this.emailInput.fill(data.email);
-    if (data.password !== undefined) await this.passwordInput.fill(data.password);
+    if (data.fullName !== undefined) {
+      await this.nameInput.click();
+      await this.nameInput.fill(data.fullName);
+    }
+    if (data.email !== undefined) {
+      await this.emailInput.click();
+      await this.emailInput.fill(data.email);
+    }
+    if (data.password !== undefined) {
+      await this.passwordInput.click();
+      await this.passwordInput.fill(data.password);
+    }
     await this.submitBtn.click();
   }
 }

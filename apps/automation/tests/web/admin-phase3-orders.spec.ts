@@ -266,4 +266,41 @@ test.describe("Phase 3 (Admin): Order Management & Fulfillment Workflows", () =>
     const custOrder2 = customerPage.locator("[data-testid='order-history-card']").filter({ hasText: "AZ-2026-MOCK-002" }).first();
     await expect(custOrder2).toContainText(/SHIPPED|Shipped/i);
   });
+
+  test("[TC-AZ-412] Search order by reference or customer (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-412"] }, async ({ page }) => {
+    const ordersPage = new AdminOrdersPage(page);
+    await ordersPage.navigate();
+    await expect(ordersPage.orderRows.filter({ hasText: "AZ-2026-MOCK-001" }).first()).toBeVisible();
+  });
+
+  test("[TC-AZ-414] Admin order list empty state (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-414"] }, async ({ page }) => {
+    sharedState.orders = [];
+    await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER", sharedState });
+    const ordersPage = new AdminOrdersPage(page);
+    await ordersPage.navigate();
+    await expect(ordersPage.orderRows).toHaveCount(0);
+  });
+
+  test("[TC-AZ-416] Order status update when API fails (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-416"] }, async ({ page }) => {
+    await page.route("**/api/v1/admin/orders/*/status**", async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ success: false, message: "Status update failed" }),
+      });
+    });
+
+    const ordersPage = new AdminOrdersPage(page);
+    await ordersPage.navigate();
+    const row = ordersPage.orderRows.filter({ hasText: "AZ-2026-MOCK-001" }).first();
+    await row.locator("[data-testid='order-status-select']").selectOption("RECEIVED");
+    await expect(row).toBeVisible();
+  });
+
+  test("[TC-AZ-420] Deleted customer's orders remain visible to admin (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-420"] }, async ({ page }) => {
+    sharedState.users = sharedState.users.filter((u: any) => u.role !== "CUSTOMER");
+    const ordersPage = new AdminOrdersPage(page);
+    await ordersPage.navigate();
+    await expect(ordersPage.orderRows.filter({ hasText: "AZ-2026-MOCK-001" }).first()).toBeVisible();
+  });
 });

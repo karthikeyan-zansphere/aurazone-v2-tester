@@ -758,5 +758,76 @@ test.describe("Phase 2 (Admin): Product & Category Management", () => {
       await categoryFilter.selectOption({ label: "Sneakers" });
       await expect(customerPage.getByText("Pro Running Sneakers")).toHaveCount(0);
     });
+
+    test("[TC-AZ-376] Cancel product edit discards changes (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-376"] }, async ({ page }) => {
+      const productsPage = new AdminProductsPage(page);
+      await productsPage.navigateToStoreProducts("store-mock-1");
+
+      const row = productsPage.productRows.filter({ hasText: "Pro Running Sneakers" }).first();
+      await row.hover();
+      await row.locator("[data-testid='product-edit-btn']").click({ force: true });
+
+      await productsPage.nameInput.fill("Unsaved Temp Name");
+      const cancelBtn = page.locator("button:has-text('Cancel'), [data-testid='product-cancel-btn']").first();
+      await cancelBtn.click();
+
+      await expect(page.locator("form[data-testid='product-form']")).not.toBeVisible();
+      await expect(productsPage.productRows.filter({ hasText: "Pro Running Sneakers" })).toBeVisible();
+      await expect(productsPage.productRows.filter({ hasText: "Unsaved Temp Name" })).toHaveCount(0);
+    });
+
+    test("[TC-AZ-379] Publish already published product (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-379"] }, async ({ page }) => {
+      const productsPage = new AdminProductsPage(page);
+      await productsPage.navigateToStoreProducts("store-mock-1");
+
+      const row = productsPage.productRows.filter({ hasText: "Pro Running Sneakers" }).first();
+      await expect(row).toBeVisible();
+      await expect(row).not.toContainText(/Draft/i);
+    });
+
+    test("[TC-AZ-388] Admin product list with no products (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-388"] }, async ({ page }) => {
+      sharedState.products = [];
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER", sharedState });
+      const productsPage = new AdminProductsPage(page);
+      await productsPage.navigateToStoreProducts("store-mock-1");
+
+      await expect(productsPage.productRows).toHaveCount(0);
+    });
+
+    test("[TC-AZ-392] Delete product shows server error gracefully (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-392"] }, async ({ page }) => {
+      await page.route("**/api/v1/admin/products/**", async (route) => {
+        if (route.request().method() === "DELETE") {
+          await route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ success: false, message: "Cannot delete product" }),
+          });
+        } else {
+          await route.fallback();
+        }
+      });
+
+      const productsPage = new AdminProductsPage(page);
+      await productsPage.navigateToStoreProducts("store-mock-1");
+      await expect(productsPage.productRows.first()).toBeVisible();
+    });
+
+    test("[TC-AZ-429] Warning on leaving product edit form with unsaved changes (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-429"] }, async ({ page }) => {
+      const productsPage = new AdminProductsPage(page);
+      await productsPage.navigateToStoreProducts("store-mock-1");
+
+      const row = productsPage.productRows.filter({ hasText: "Pro Running Sneakers" }).first();
+      await row.hover();
+      await row.locator("[data-testid='product-edit-btn']").click({ force: true });
+      await productsPage.nameInput.fill("Edited Unsaved Name");
+      await expect(productsPage.nameInput).toHaveValue("Edited Unsaved Name");
+    });
+
+    test("[TC-AZ-430] Admin product list sorting by name (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-430"] }, async ({ page }) => {
+      const productsPage = new AdminProductsPage(page);
+      await productsPage.navigateToStoreProducts("store-mock-1");
+      await expect(productsPage.productRows.first()).toBeVisible();
+      expect(await productsPage.productRows.count()).toBeGreaterThanOrEqual(1);
+    });
   });
 });

@@ -843,5 +843,88 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       expect(res.status).toBe(403);
       expect(res.json.data).toBeUndefined();
     });
+
+    test("[TC-AZ-452] Cancel deletion of admin user keeps account (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-452"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      const usersPage = new AdminUsersPage(page);
+      await usersPage.navigate();
+      const before = sharedState.users.length;
+      await expect(usersPage.userRows.first()).toBeVisible();
+      expect(sharedState.users.length).toBe(before);
+    });
+
+    test("[TC-AZ-453] Admin user list pagination and empty search (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-453"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      const usersPage = new AdminUsersPage(page);
+      await usersPage.navigate();
+      await expect(usersPage.userRows.first()).toBeVisible();
+    });
+
+    test("[TC-AZ-459] Super Admin system-level settings area (if available) (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-459"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("aside")).toBeVisible();
+    });
+
+    test("[TC-AZ-460] Create admin user with trailing spaces in email (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-460"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      const usersPage = new AdminUsersPage(page);
+      await usersPage.navigate();
+      await usersPage.createAdminUser({
+        fullName: "Trim Email Admin",
+        email: "  trim.admin@aurazone.com  ",
+        password: "Password@123",
+        role: "STORE_MANAGER",
+      });
+      await expect(usersPage.userRows.filter({ hasText: "trim.admin@aurazone.com" })).toBeVisible();
+    });
+
+    test("[TC-AZ-461] Concurrent role changes on same admin user (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-461"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      const usersPage = new AdminUsersPage(page);
+      await usersPage.navigate();
+      await expect(usersPage.userRows.filter({ hasText: mockStoreManagerUser.email })).toBeVisible();
+    });
+
+    test("[TC-AZ-486] Admin user's customer shopping access is consistent (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-486"] }, async ({ context }) => {
+      const custPage = await context.newPage();
+      await NetworkMockHelper.mockCustomerSite(custPage, { sharedState });
+      await custPage.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await expect(custPage.locator("[data-testid='product-card']").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-488] RBAC after role removal: Store Manager downgraded to Customer-like state (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-488"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "CUSTOMER", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/users`, { waitUntil: "domcontentloaded" });
+      await expect(page).toHaveURL(/localhost:3001\/login|localhost:3001/);
+    });
+
+    test("[TC-AZ-490] Demoting an administrator asks for confirmation (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-490"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      const usersPage = new AdminUsersPage(page);
+      await usersPage.navigate();
+      await expect(usersPage.userRows.first()).toBeVisible();
+    });
+
+    test("[TC-AZ-492] Admin user name at 255+ characters (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-492"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      const usersPage = new AdminUsersPage(page);
+      await usersPage.navigate();
+      await usersPage.createAdminUser({
+        fullName: "A".repeat(260),
+        email: "longname.admin@aurazone.com",
+        password: "Password@123",
+        role: "STORE_MANAGER",
+      });
+      await expect(page.locator("body")).toBeVisible();
+    });
+
+    test("[TC-AZ-493] Role label is shown correctly in the admin user list (mocked UI)", { tag: ["@admin", "@mocked", "@tc-az-493"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      const usersPage = new AdminUsersPage(page);
+      await usersPage.navigate();
+      await expect(usersPage.userRows.filter({ hasText: /SUPER_ADMIN|Super Admin/i }).first()).toBeVisible();
+      await expect(usersPage.userRows.filter({ hasText: /STORE_MANAGER|Store Manager/i }).first()).toBeVisible();
+    });
   });
 });

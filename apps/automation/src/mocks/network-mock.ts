@@ -328,6 +328,13 @@ export class NetworkMockHelper {
         filtered = filtered.filter((p) => (p.stockQuantity ?? p.variants?.[0]?.inventory?.quantity ?? 0) > 0);
       }
 
+      const sort = urlObj.searchParams.get("sortBy") || urlObj.searchParams.get("sort") || "";
+      if (sort === "price_asc" || sort === "price-asc" || sort === "price:asc") {
+        filtered.sort((a, b) => Number(a.price) - Number(b.price));
+      } else if (sort === "price_desc" || sort === "price-desc" || sort === "price:desc") {
+        filtered.sort((a, b) => Number(b.price) - Number(a.price));
+      }
+
       await this.jsonResponse(
         route,
         {
@@ -426,6 +433,13 @@ export class NetworkMockHelper {
         filtered = filtered.filter(
           (p) => p.categoryId === catId || p.category?.id === catId || p.category?.slug === catId
         );
+      }
+
+      const sort = urlObj.searchParams.get("sortBy") || urlObj.searchParams.get("sort") || "";
+      if (sort === "price_asc" || sort === "price-asc" || sort === "price:asc") {
+        filtered.sort((a, b) => Number(a.price) - Number(b.price));
+      } else if (sort === "price_desc" || sort === "price-desc" || sort === "price:desc") {
+        filtered.sort((a, b) => Number(b.price) - Number(a.price));
       }
 
       const total = filtered.length;

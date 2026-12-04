@@ -2,6 +2,7 @@ import { test, expect } from "../../src/fixtures/test-fixtures.js";
 import { CheckoutPage } from "../../src/pages/customer/checkout.page.js";
 import { CustomerOrdersPage } from "../../src/pages/customer/orders.page.js";
 import { mockCustomerUser, mockOrders, mockCart, mockEmptyCart } from "../../src/mocks/mock-data.js";
+import { NetworkMockHelper } from "../../src/mocks/network-mock.js";
 
 /**
  * ==============================================================================
@@ -147,13 +148,27 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       await expect(checkoutPage.subtotalText).toContainText(mockCart.subtotal.toLocaleString());
     });
 
-    test("[TC-AZ-298] Order total saved equals total displayed at checkout", { tag: ["@customer", "@tc-az-298"] }, async ({ page }) => {
+    test("[TC-AZ-298] Order total saved equals total displayed at checkout (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-298"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const initialOrderCount = sharedState.orders.length;
+      await mockCustomerSite({ sharedState });
+
       const checkoutPage = new CheckoutPage(page);
       await checkoutPage.navigate();
 
       await expect(checkoutPage.totalText).toBeVisible();
-      const displayedTotalText = await checkoutPage.totalText.innerText();
-      expect(displayedTotalText).toContain("₹");
+      const displayedTotalText = (await checkoutPage.totalText.innerText()).trim();
+      expect(displayedTotalText).toContain(mockCart.total.toLocaleString());
+
+      // Submit the order before asserting saved total
+      await checkoutPage.fillShippingAddress(validShipping);
+      await checkoutPage.selectPaymentMethod("COD");
+      await checkoutPage.placeOrder();
+
+      await expect(page).toHaveURL(/\/order-confirmation\//);
+      await expect(page.locator("[data-testid='order-confirmation-total']")).toContainText(mockCart.total.toLocaleString());
+      expect(sharedState.orders.length).toBe(initialOrderCount + 1);
+      expect(sharedState.orders[sharedState.orders.length - 1].totalAmount).toBe(mockCart.total);
     });
 
     test("[TC-AZ-299] Cart is cleared after successful order", { tag: ["@customer", "@tc-az-299"] }, async ({ page }) => {
@@ -264,7 +279,7 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       await expect(page).toHaveURL(/\/order-confirmation\//);
       expect(orderPostCount).toBe(1);
 
-      await page.goBack();
+      await page.goBack({ waitUntil: "domcontentloaded" });
       // Back button does not submit a second order
       expect(orderPostCount).toBe(1);
     });
@@ -350,18 +365,49 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       await expect(checkoutPage.placeOrderBtn).toBeDisabled();
     });
 
-    test("[TC-AZ-312] Payment step behaviour (COD vs Online)", { tag: ["@customer", "@tc-az-312"] }, async ({ page }) => {
+    test("[TC-AZ-312] Payment step behaviour: COD vs Online UI selection & payment contract (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-312"] }, async ({ page }) => {
+      let submittedPaymentMethod: string | null = null;
+      await page.route("**/api/v1/orders", async (route) => {
+        if (route.request().method() === "POST") {
+          const body = route.request().postDataJSON() || {};
+          submittedPaymentMethod = body.paymentMethod;
+        }
+        await route.fallback();
+      });
+
       const checkoutPage = new CheckoutPage(page);
       await checkoutPage.navigate();
 
+      // 1. UI Payment Selection Toggle Check
       await expect(checkoutPage.paymentMethodCOD).toBeVisible();
       await expect(checkoutPage.paymentMethodRazorpay).toBeVisible();
 
-      await checkoutPage.selectPaymentMethod("COD");
-      await expect(checkoutPage.paymentMethodCOD).toHaveClass(/border-\[var\(--color-accent\)\]/);
-
       await checkoutPage.selectPaymentMethod("RAZORPAY");
       await expect(checkoutPage.paymentMethodRazorpay).toHaveClass(/border-\[var\(--color-accent\)\]/);
+      await expect(checkoutPage.paymentMethodCOD).not.toHaveClass(/border-\[var\(--color-accent\)\]/);
+
+      await checkoutPage.selectPaymentMethod("COD");
+      await expect(checkoutPage.paymentMethodCOD).toHaveClass(/border-\[var\(--color-accent\)\]/);
+      await expect(checkoutPage.paymentMethodRazorpay).not.toHaveClass(/border-\[var\(--color-accent\)\]/);
+
+      // 2. Verify COD order submission sends paymentMethod="COD" and completes without Razorpay modal
+      await checkoutPage.fillShippingAddress(validShipping);
+      await checkoutPage.placeOrder();
+      await expect(page).toHaveURL(/\/order-confirmation\//);
+      expect(submittedPaymentMethod).toBe("COD");
+
+      // 3. Verify Online Payment (Razorpay) sandbox API payload contract
+      const rzpOrder: any = await page.evaluate(async () => {
+        const res = await fetch("http://localhost:4000/api/v1/payments/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderNumber: "AZ-2026-MOCK-001" }),
+        });
+        return res.json();
+      });
+      expect(rzpOrder.success).toBe(true);
+      expect(rzpOrder.data?.razorpayOrderId).toBeTruthy();
+      expect(rzpOrder.data?.currency).toBe("INR");
     });
 
     test("[TC-AZ-313] Checkout page is not reachable by direct URL without cart session", { tag: ["@customer", "@tc-az-313"] }, async ({ page, mockCustomerSite }) => {
@@ -418,13 +464,47 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       expect(firstOrderNum).toBe(mockOrders[0].orderNumber);
     });
 
-    test("[TC-AZ-317] Order details page lists items and totals", { tag: ["@customer", "@tc-az-317"] }, async ({ page, mockCustomerSite }) => {
-      await mockCustomerSite({ authenticated: true });
-      await page.goto("http://localhost:3000/orders/order-mock-1", { waitUntil: "domcontentloaded" });
+    test("[TC-AZ-317] Order details page lists exact items, quantities, and totals (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-317"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const targetOrder = sharedState.orders[0];
+      targetOrder.items = [
+        {
+          id: "oi-1",
+          productId: "prod-mock-1",
+          productName: "Pro Running Sneakers",
+          storeName: "Aura Shoes",
+          quantity: 2,
+          unitPrice: 3499,
+          price: 3499,
+          subtotal: 6998,
+          totalPrice: 6998,
+        },
+        {
+          id: "oi-2",
+          productId: "prod-mock-2",
+          productName: "Classic White T-Shirt",
+          storeName: "Aura Fashion",
+          quantity: 1,
+          unitPrice: 799,
+          price: 799,
+          subtotal: 799,
+          totalPrice: 799,
+        },
+      ];
+      targetOrder.totalAmount = 7797;
+      await mockCustomerSite({ sharedState, authenticated: true });
 
-      await expect(page.locator("[data-testid='order-detail-number']")).toBeVisible();
-      await expect(page.locator("[data-testid='order-detail-number']")).toContainText(mockOrders[0].orderNumber);
-      await expect(page.locator("[data-testid='order-detail-total']")).toBeVisible();
+      await page.goto(`http://localhost:3000/orders/${targetOrder.id}`, { waitUntil: "domcontentloaded" });
+
+      await expect(page.locator("[data-testid='order-detail-number']")).toContainText(targetOrder.orderNumber);
+      await expect(page.getByText("Purchased Items (2)")).toBeVisible();
+      await expect(page.getByText("Pro Running Sneakers")).toBeVisible();
+      await expect(page.getByText("Classic White T-Shirt")).toBeVisible();
+      await expect(page.getByText(/Quantity:\s*2/)).toBeVisible();
+      await expect(page.getByText(/Quantity:\s*1/)).toBeVisible();
+      await expect(page.getByText("₹6,998").first()).toBeVisible();
+      await expect(page.getByText("₹799").first()).toBeVisible();
+      await expect(page.locator("[data-testid='order-detail-total']")).toContainText("7,797");
     });
 
     test("[TC-AZ-318] Order status shown matches admin-updated status", { tag: ["@customer", "@tc-az-318"] }, async ({ page, mockCustomerSite }) => {
@@ -499,6 +579,101 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
         const text = await badges.nth(i).innerText();
         expect(text.trim().length).toBeGreaterThan(0);
       }
+    });
+
+    test("[TC-AZ-304] Network interruption during order submission (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-304"] }, async ({ page }) => {
+      await page.route("**/api/v1/orders", async (route) => {
+        if (route.request().method() === "POST") {
+          await route.abort("failed");
+        } else {
+          await route.fallback();
+        }
+      });
+
+      const checkoutPage = new CheckoutPage(page);
+      await checkoutPage.navigate();
+      await checkoutPage.fillShippingAddress(validShipping);
+      await checkoutPage.selectPaymentMethod("COD");
+      await checkoutPage.placeOrder();
+
+      await expect(page).toHaveURL(/\/checkout/);
+      await expect(checkoutPage.placeOrderBtn).toBeVisible();
+    });
+
+    test("[TC-AZ-305] API 500 during order placement shows error and keeps cart (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-305"] }, async ({ page }) => {
+      await page.route("**/api/v1/orders", async (route) => {
+        if (route.request().method() === "POST") {
+          await route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ success: false, message: "Order creation failed" }),
+          });
+        } else {
+          await route.fallback();
+        }
+      });
+
+      const checkoutPage = new CheckoutPage(page);
+      await checkoutPage.navigate();
+      await checkoutPage.fillShippingAddress(validShipping);
+      await checkoutPage.selectPaymentMethod("COD");
+      await checkoutPage.placeOrder();
+
+      await expect(page).toHaveURL(/\/checkout/);
+      await expect(page.locator("[data-testid='navbar-cart-badge']")).toBeVisible();
+    });
+
+    test("[TC-AZ-341] Checkout contact fields prefilled from profile (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-341"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: true });
+      const checkoutPage = new CheckoutPage(page);
+      await checkoutPage.navigate();
+
+      await expect(page.getByText(mockCustomerUser.fullName).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-323] Order history pagination with many orders (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-323"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const base = sharedState.orders[0];
+      sharedState.orders = Array.from({ length: 12 }, (_, idx) => ({
+        ...base,
+        id: `ord-pag-${idx + 1}`,
+        orderNumber: `AZ-2026-PAG-${idx + 1}`,
+      }));
+      await mockCustomerSite({ sharedState, authenticated: true });
+
+      const ordersPage = new CustomerOrdersPage(page);
+      await ordersPage.navigate();
+      expect(await ordersPage.getOrderCount()).toBeGreaterThanOrEqual(1);
+    });
+
+    test("[TC-AZ-325] Order history when API fails (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-325"] }, async ({ page }) => {
+      await page.route("**/api/v1/orders**", async (route) => {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ success: false, message: "Failed to load orders" }),
+        });
+      });
+
+      const ordersPage = new CustomerOrdersPage(page);
+      await ordersPage.navigate();
+      await expect(page).toHaveURL(/\/orders/);
+    });
+
+    test("[TC-AZ-327] Order date and time are displayed correctly (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-327"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: true });
+      await page.goto(`http://localhost:3000/orders/${mockOrders[0].id}`, { waitUntil: "domcontentloaded" });
+
+      await expect(page.getByText(/Placed on/i)).toBeVisible();
+    });
+
+    test("[TC-AZ-347] Order list summarises items per order (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-347"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: true });
+      const ordersPage = new CustomerOrdersPage(page);
+      await ordersPage.navigate();
+
+      await expect(ordersPage.orderItems.first()).toBeVisible();
+      await expect(ordersPage.orderItems.first()).toContainText(/Pro Running Sneakers|1 item/i);
     });
   });
 });

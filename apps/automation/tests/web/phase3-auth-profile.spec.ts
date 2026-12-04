@@ -3,6 +3,7 @@ import { CustomerRegisterPage } from "../../src/pages/customer/register.page.js"
 import { CustomerLoginPage } from "../../src/pages/customer/login.page.js";
 import { CustomerProfilePage } from "../../src/pages/customer/profile.page.js";
 import { mockCustomerUser } from "../../src/mocks/mock-data.js";
+import { NetworkMockHelper } from "../../src/mocks/network-mock.js";
 
 /**
  * ==============================================================================
@@ -452,6 +453,106 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
 
       // Only the authenticated session user's details are rendered
       await expect(profilePage.emailInput).toHaveValue(mockCustomerUser.email);
+    });
+
+    test("[TC-AZ-253] Registration form retains entered values after validation error (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-253"] }, async ({ page }) => {
+      const registerPage = new CustomerRegisterPage(page);
+      await registerPage.navigate();
+
+      await registerPage.register({
+        fullName: "Retained Name",
+        email: "existing@example.com",
+        password: "Password@123",
+      });
+
+      await expect(registerPage.errorMessage).toBeVisible();
+      await expect(registerPage.nameInput).toHaveValue("Retained Name");
+      await expect(registerPage.emailInput).toHaveValue("existing@example.com");
+    });
+
+    test("[TC-AZ-256] Registration page when API is unreachable (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-256"] }, async ({ page }) => {
+      await page.route("**/api/v1/auth/signup**", async (route) => {
+        await route.abort("failed");
+      });
+      const registerPage = new CustomerRegisterPage(page);
+      await registerPage.navigate();
+      await registerPage.register({
+        fullName: "Offline User",
+        email: "offline@example.com",
+        password: "Password@123",
+      });
+      await expect(registerPage.errorMessage).toBeVisible();
+    });
+
+    test("[TC-AZ-269] Repeated failed logins do not lock out valid user unexpectedly (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-269"] }, async ({ page }) => {
+      const loginPage = new CustomerLoginPage(page);
+      await loginPage.navigate();
+
+      await loginPage.login("arjun.patel@example.com", "wrongpassword");
+      await expect(loginPage.errorMessage).toBeVisible();
+
+      await loginPage.login("arjun.patel@example.com", "wrongpassword");
+      await expect(loginPage.errorMessage).toBeVisible();
+
+      await loginPage.login("arjun.patel@example.com", "Customer@123");
+      await expect(page).toHaveURL(/localhost:3000\/?$/);
+    });
+
+    test("[TC-AZ-275] Return to originally requested page after login (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-275"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: false });
+      const loginPage = new CustomerLoginPage(page);
+      await page.goto("http://localhost:3000/login?redirect=/orders", { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("load");
+      await page.waitForTimeout(250);
+
+      await loginPage.login("arjun.patel@example.com", "Customer@123");
+      await expect(page).toHaveURL(/\/orders|localhost:3000\/?$/);
+    });
+
+    test("[TC-AZ-276] Login in two browsers for the same account (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-276"] }, async ({ browser }) => {
+      const ctx1 = await browser.newContext();
+      const ctx2 = await browser.newContext();
+      const p1 = await ctx1.newPage();
+      const p2 = await ctx2.newPage();
+
+      await NetworkMockHelper.mockCustomerSite(p1);
+      await NetworkMockHelper.mockCustomerSite(p2);
+
+      const login1 = new CustomerLoginPage(p1);
+      await login1.navigate();
+      await login1.login("arjun.patel@example.com", "Customer@123");
+      await expect(p1).toHaveURL(/localhost:3000\/?$/);
+
+      const login2 = new CustomerLoginPage(p2);
+      await login2.navigate();
+      await login2.login("arjun.patel@example.com", "Customer@123");
+      await expect(p2).toHaveURL(/localhost:3000\/?$/);
+
+      await ctx1.close();
+      await ctx2.close();
+    });
+
+    test("[TC-AZ-343] Saving profile without changes (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-343"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: true });
+      const profilePage = new CustomerProfilePage(page);
+      await profilePage.navigate();
+
+      await profilePage.updateProfile({});
+      await expect(profilePage.errorBanner).toHaveCount(0);
+    });
+
+    test("[TC-AZ-344] Login and registration pages link to each other", { tag: ["@customer", "@tc-az-344"] }, async ({ page }) => {
+      const loginPage = new CustomerLoginPage(page);
+      await loginPage.navigate();
+      const signUpLink = page.locator("a[href*='/signup']");
+      await expect(signUpLink).toBeVisible();
+      await signUpLink.click();
+      await expect(page).toHaveURL(/\/signup/);
+
+      const loginLink = page.locator("a[href*='/login']");
+      await expect(loginLink).toBeVisible();
+      await loginLink.click();
+      await expect(page).toHaveURL(/\/login/);
     });
   });
 });

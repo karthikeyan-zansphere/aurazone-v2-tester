@@ -2,6 +2,7 @@ import { test, expect } from "../../src/fixtures/test-fixtures.js";
 import { ProductDetailPage } from "../../src/pages/customer/product-detail.page.js";
 import { CartPage } from "../../src/pages/customer/cart.page.js";
 import { mockProducts } from "../../src/mocks/mock-data.js";
+import { NetworkMockHelper } from "../../src/mocks/network-mock.js";
 
 /**
  * ==============================================================================
@@ -171,12 +172,23 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       expect(qty).toBe(2);
     });
 
-    test("[TC-AZ-209] Quantity above available stock is blocked", { tag: ["@customer", "@tc-az-209"] }, async ({ page }) => {
+    test("[TC-AZ-209] Quantity above available stock is blocked (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-209"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      sharedState.products[0].stockQuantity = 2;
+      sharedState.products[0].variants[0].stockQuantity = 2;
+      sharedState.products[0].variants[0].inventory = { quantity: 2 };
+      await mockCustomerSite({ sharedState });
+
       const detailsPage = new ProductDetailPage(page);
       await detailsPage.navigateToProduct("pro-running-sneakers");
 
-      // Button is disabled when quantity reaches stock limit
-      await expect(detailsPage.quantityIncreaseBtn).toBeVisible();
+      expect(await detailsPage.getQuantity()).toBe(1);
+      await detailsPage.increaseQuantity();
+      expect(await detailsPage.getQuantity()).toBe(2);
+
+      // Increment button must be disabled at stock limit (2) so quantity cannot exceed available stock
+      await expect(detailsPage.quantityIncreaseBtn).toBeDisabled();
+      expect(await detailsPage.getQuantity()).toBe(2);
     });
 
     test("[TC-AZ-210] Quantity decimal on details page is prevented", { tag: ["@customer", "@tc-az-210"] }, async ({ page }) => {
@@ -218,23 +230,49 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await expect(page.getByText(/Your Cart/i)).toBeVisible({ timeout: 8000 });
     });
 
-    test("[TC-AZ-214] Adding the same product twice merges quantities", { tag: ["@customer", "@tc-az-214"] }, async ({ page }) => {
+    test("[TC-AZ-214] Adding the same product twice merges quantities (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-214"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ emptyCart: true });
       const detailsPage = new ProductDetailPage(page);
       await detailsPage.navigateToProduct("pro-running-sneakers");
 
       await detailsPage.addToCart();
+      await expect(page.getByText(/Your Cart/i)).toBeVisible({ timeout: 8000 });
+      await page.keyboard.press("Escape").catch(() => {});
+
+      await detailsPage.navigateToProduct("pro-running-sneakers");
+      await detailsPage.addToCart();
+      await expect(page.getByText(/Your Cart/i)).toBeVisible({ timeout: 8000 });
+
       const cartPage = new CartPage(page);
       await cartPage.navigate();
 
-      // Only one distinct line item exists for this product
-      await expect(cartPage.cartItems.first()).toBeVisible();
+      // Expect 1 merged line item with quantity 2 and subtotal 3499 * 2 = 6,998
+      await expect(cartPage.cartItems).toHaveCount(1);
+      await expect(cartPage.itemTitles.first()).toContainText("Pro Running Sneakers");
+      await expect(cartPage.itemQuantities.first()).toHaveText("2");
+      await expect(cartPage.subtotalText).toContainText("6,998");
     });
 
-    test("[TC-AZ-215] Adding two different products creates two line items", { tag: ["@customer", "@tc-az-215"] }, async ({ page }) => {
+    test("[TC-AZ-215] Adding two different products creates two line items (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-215"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ emptyCart: true });
+      const detailsPage = new ProductDetailPage(page);
+
+      await detailsPage.navigateToProduct("pro-running-sneakers");
+      await detailsPage.addToCart();
+      await expect(page.getByText(/Your Cart/i)).toBeVisible({ timeout: 8000 });
+
+      await detailsPage.navigateToProduct("classic-white-tshirt");
+      await detailsPage.addToCart();
+      await expect(page.getByText(/Your Cart/i)).toBeVisible({ timeout: 8000 });
+
       const cartPage = new CartPage(page);
       await cartPage.navigate();
 
-      await expect(cartPage.cartItems.first()).toBeVisible();
+      await expect(cartPage.cartItems).toHaveCount(2);
+      await expect(cartPage.itemTitles.nth(0)).toContainText("Pro Running Sneakers");
+      await expect(cartPage.itemTitles.nth(1)).toContainText("Classic White T-Shirt");
+      await expect(cartPage.itemQuantities.nth(0)).toHaveText("1");
+      await expect(cartPage.itemQuantities.nth(1)).toHaveText("1");
     });
 
     test("[TC-AZ-216] Cart displays line subtotal per item", { tag: ["@customer", "@tc-az-216"] }, async ({ page }) => {
@@ -245,31 +283,102 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await expect(cartPage.itemSubtotals.first()).toContainText("₹");
     });
 
-    test("[TC-AZ-217] Cart total equals sum of line subtotals", { tag: ["@customer", "@tc-az-217"] }, async ({ page }) => {
+    test("[TC-AZ-217] Cart total equals sum of line subtotals (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-217"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const prod1 = sharedState.products[0]; // 3499
+      const prod2 = sharedState.products[1]; // 799
+      const qty1 = 2;
+      const qty2 = 1;
+      const line1 = prod1.price * qty1; // 6998
+      const line2 = prod2.price * qty2; // 799
+      const expectedSubtotal = line1 + line2; // 7797
+
+      sharedState.cart = {
+        id: "cart-mock-calc",
+        userId: "user-cust-mock",
+        status: "ACTIVE",
+        itemCount: 2,
+        totalQuantity: qty1 + qty2,
+        items: [
+          {
+            id: "item-calc-1",
+            cartId: "cart-mock-calc",
+            productId: prod1.id,
+            product: prod1,
+            variantId: prod1.variants[0].id,
+            variant: { ...prod1.variants[0], product: prod1 },
+            quantity: qty1,
+            unitPrice: prod1.price,
+            totalPrice: line1,
+            isAvailable: true,
+          },
+          {
+            id: "item-calc-2",
+            cartId: "cart-mock-calc",
+            productId: prod2.id,
+            product: prod2,
+            variantId: prod2.variants[0].id,
+            variant: { ...prod2.variants[0], product: prod2 },
+            quantity: qty2,
+            unitPrice: prod2.price,
+            totalPrice: line2,
+            isAvailable: true,
+          },
+        ],
+        subtotal: expectedSubtotal,
+        discount: 0,
+        tax: 0,
+        total: expectedSubtotal,
+        hasUnavailableItems: false,
+        canCheckout: true,
+      };
+      await mockCustomerSite({ sharedState });
+
       const cartPage = new CartPage(page);
       await cartPage.navigate();
 
-      await expect(cartPage.subtotalText).toBeVisible();
-      await expect(cartPage.totalText).toBeVisible();
+      await expect(cartPage.cartItems).toHaveCount(2);
+      await expect(cartPage.itemSubtotals.nth(0)).toContainText(line1.toLocaleString());
+      await expect(cartPage.itemSubtotals.nth(1)).toContainText(line2.toLocaleString());
+      await expect(cartPage.subtotalText).toContainText(expectedSubtotal.toLocaleString());
+      await expect(cartPage.totalText).toContainText(expectedSubtotal.toLocaleString());
     });
 
-    test("[TC-AZ-218] Increase item quantity in cart", { tag: ["@customer", "@tc-az-218"] }, async ({ page }) => {
+    test("[TC-AZ-218] Increase item quantity in cart (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-218"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      await mockCustomerSite({ sharedState });
+      const unitPrice = sharedState.products[0].price; // 3499
+
       const cartPage = new CartPage(page);
       await cartPage.navigate();
 
-      await expect(cartPage.itemIncreaseBtns.first()).toBeVisible();
+      await expect(cartPage.itemQuantities.first()).toHaveText("1");
       await cartPage.increaseFirstItemQuantity();
-      // UI reflects update smoothly
-      await expect(cartPage.itemQuantities.first()).toBeVisible();
+
+      await expect(cartPage.itemQuantities.first()).toHaveText("2");
+      await expect(cartPage.itemSubtotals.first()).toContainText((unitPrice * 2).toLocaleString());
+      await expect(cartPage.subtotalText).toContainText((unitPrice * 2).toLocaleString());
     });
 
-    test("[TC-AZ-219] Decrease item quantity in cart", { tag: ["@customer", "@tc-az-219"] }, async ({ page }) => {
+    test("[TC-AZ-219] Decrease item quantity in cart (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-219"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const unitPrice = sharedState.products[0].price; // 3499
+      sharedState.cart.items[0].quantity = 2;
+      sharedState.cart.items[0].totalPrice = unitPrice * 2;
+      sharedState.cart.totalQuantity = 2;
+      sharedState.cart.subtotal = unitPrice * 2;
+      sharedState.cart.total = unitPrice * 2;
+      await mockCustomerSite({ sharedState });
+
       const cartPage = new CartPage(page);
       await cartPage.navigate();
 
-      await expect(cartPage.cartItems.first()).toBeVisible();
-      const initialQty = parseInt((await cartPage.itemQuantities.first().textContent()) || "1", 10);
-      expect(initialQty).toBeGreaterThanOrEqual(1);
+      await expect(cartPage.itemQuantities.first()).toHaveText("2");
+      await cartPage.decreaseFirstItemQuantity();
+
+      await expect(cartPage.itemQuantities.first()).toHaveText("1");
+      await expect(cartPage.itemSubtotals.first()).toContainText(unitPrice.toLocaleString());
+      await expect(cartPage.subtotalText).toContainText(unitPrice.toLocaleString());
     });
 
     test("[TC-AZ-220] Decreasing quantity from 1 does not leave a zero-quantity line", { tag: ["@customer", "@tc-az-220"] }, async ({ page }) => {
@@ -302,21 +411,47 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await expect(cartPage.cartItems.first()).toBeVisible();
     });
 
-    test("[TC-AZ-224] Remove an item from cart", { tag: ["@customer", "@tc-az-224"] }, async ({ page }) => {
+    test("[TC-AZ-224] Remove an item from cart (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-224"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const prod2 = sharedState.products[1]; // Classic White T-Shirt (799)
+      sharedState.cart.items.push({
+        id: "item-mock-2",
+        cartId: sharedState.cart.id,
+        productId: prod2.id,
+        product: prod2,
+        variantId: prod2.variants[0].id,
+        variant: { ...prod2.variants[0], product: prod2 },
+        quantity: 1,
+        unitPrice: prod2.price,
+        totalPrice: prod2.price,
+        isAvailable: true,
+      });
+      sharedState.cart.itemCount = 2;
+      sharedState.cart.totalQuantity = 2;
+      sharedState.cart.subtotal += prod2.price;
+      sharedState.cart.total += prod2.price;
+      await mockCustomerSite({ sharedState });
+
       const cartPage = new CartPage(page);
       await cartPage.navigate();
+      await expect(cartPage.cartItems).toHaveCount(2);
 
-      await expect(cartPage.itemRemoveBtns.first()).toBeVisible();
       await cartPage.removeFirstItem();
-      // Item is removed without crash
-      await expect(page).toHaveURL(/\/cart/);
+
+      await expect(cartPage.cartItems).toHaveCount(1);
+      await expect(cartPage.itemTitles.first()).toContainText("Classic White T-Shirt");
+      await expect(cartPage.subtotalText).toContainText(prod2.price.toLocaleString());
     });
 
-    test("[TC-AZ-225] Removing last item shows empty-cart state", { tag: ["@customer", "@tc-az-225"] }, async ({ page, mockCustomerSite }) => {
-      await mockCustomerSite({ emptyCart: true });
+    test("[TC-AZ-225] Removing last item shows empty-cart state (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-225"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite(); // Starts with 1 item in cart
       const cartPage = new CartPage(page);
       await cartPage.navigate();
+      await expect(cartPage.cartItems).toHaveCount(1);
 
+      await cartPage.removeFirstItem();
+
+      await expect(cartPage.cartItems).toHaveCount(0);
       await expect(cartPage.emptyState).toBeVisible();
     });
 
@@ -429,6 +564,54 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await expect(cartPage.totalText).toBeVisible();
       const totalContent = await cartPage.totalText.textContent();
       expect(totalContent).toMatch(/₹|\$|[0-9]/);
+    });
+
+    test("[TC-AZ-239] Cart with maximum number of line items (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-239"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const baseItem = sharedState.cart.items[0];
+      sharedState.cart.items = Array.from({ length: 10 }, (_, idx) => ({
+        ...baseItem,
+        id: `item-max-${idx}`,
+        quantity: 1,
+        totalPrice: baseItem.unitPrice,
+      }));
+      sharedState.cart.itemCount = 10;
+      sharedState.cart.totalQuantity = 10;
+      sharedState.cart.subtotal = baseItem.unitPrice * 10;
+      sharedState.cart.total = baseItem.unitPrice * 10;
+      await mockCustomerSite({ sharedState });
+
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await expect(cartPage.cartItems).toHaveCount(10);
+    });
+
+    test("[TC-AZ-240] Cart page when API fails (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-240"] }, async ({ page }) => {
+      await page.route("**/api/v1/cart**", async (route) => {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ success: false, message: "Cart service unavailable" }),
+        });
+      });
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await expect(page).toHaveURL(/\/cart/);
+    });
+
+    test("[TC-AZ-340] Cart total formatting for large amounts (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-340"] }, async ({ page, mockCustomerSite }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      sharedState.cart.items[0].quantity = 100;
+      sharedState.cart.items[0].unitPrice = 3499;
+      sharedState.cart.items[0].totalPrice = 349900;
+      sharedState.cart.subtotal = 349900;
+      sharedState.cart.total = 349900;
+      await mockCustomerSite({ sharedState });
+
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await expect(cartPage.totalText).toBeVisible();
+      await expect(cartPage.totalText).toContainText(/3,49,900|349,900/);
     });
   });
 });

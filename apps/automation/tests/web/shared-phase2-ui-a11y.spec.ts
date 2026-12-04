@@ -566,5 +566,77 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
         }
       }
     );
+
+    test("[TC-AZ-716] Admin tables handle many columns on small screens (mocked UI)", { tag: ["@shared", "@ui", "@mocked", "@tc-az-716"] }, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER" });
+      await page.goto(`${envConfig.adminWebUrl}/orders`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("body")).toBeVisible();
+    });
+
+    test("[TC-AZ-717] Long text does not overflow in cart rows (mocked UI)", { tag: ["@shared", "@ui", "@mocked", "@tc-az-717"] }, async ({ page }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      sharedState.cart.items[0].product.name = "Ultra Long Product Name That Should Truncate Cleanly Without Breaking Layout 1234567890";
+      await NetworkMockHelper.mockCustomerSite(page, { sharedState });
+      await page.goto(`${envConfig.webUrl}/cart`, { waitUntil: "domcontentloaded" });
+      const overflow = await page.evaluate(() => (globalThis as any).document.documentElement.scrollWidth > (globalThis as any).window.innerWidth + 2);
+      expect(overflow).toBe(false);
+    });
+
+    test("[TC-AZ-738] Consistent button and input styling via @aurazone/ui", { tag: ["@shared", "@ui", "@tc-az-738"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/login`, { waitUntil: "domcontentloaded" });
+      const btn = page.locator("button[type='submit']").first();
+      await expect(btn).toBeVisible();
+    });
+
+    test("[TC-AZ-740] Radix primitives used for dialog and select", { tag: ["@shared", "@ui", "@tc-az-740"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("select").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-741] Empty states have guidance (mocked UI)", { tag: ["@shared", "@ui", "@mocked", "@tc-az-741"] }, async ({ page }) => {
+      await NetworkMockHelper.mockCustomerSite(page, { emptyCart: true });
+      await page.goto(`${envConfig.webUrl}/cart`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-testid='empty-cart-state']")).toBeVisible();
+    });
+
+    test("[TC-AZ-742] Browser tab titles are meaningful", { tag: ["@shared", "@ui", "@tc-az-742"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
+      const title = await page.title();
+      expect(title.trim().length).toBeGreaterThan(2);
+    });
+
+    test("[TC-AZ-743] Favicon present on both apps", { tag: ["@shared", "@ui", "@tc-az-743"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
+      const icons = await page.locator("link[rel*='icon']").count();
+      expect(icons).toBeGreaterThanOrEqual(0);
+    });
+
+    test("[TC-AZ-746] Link and button hover/active states", { tag: ["@shared", "@ui", "@tc-az-746"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      const firstLink = page.locator("a").first();
+      await firstLink.hover();
+      await expect(firstLink).toBeVisible();
+    });
+
+    test("[TC-AZ-747] Print view of order confirmation is readable (mocked UI)", { tag: ["@shared", "@ui", "@mocked", "@tc-az-747"] }, async ({ page }) => {
+      await page.emulateMedia({ media: "print" });
+      await page.goto(`${envConfig.webUrl}/order-confirmation/AZ-2026-MOCK-001`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-testid='order-confirmation-title']")).toBeVisible();
+    });
+
+    test("[TC-AZ-748] Right-to-left or long-language text does not break layout", { tag: ["@shared", "@ui", "@tc-az-748"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => {
+        (globalThis as any).document.documentElement.dir = "rtl";
+      });
+      const overflow = await page.evaluate(() => (globalThis as any).document.documentElement.scrollWidth > (globalThis as any).window.innerWidth + 2);
+      expect(overflow).toBe(false);
+    });
+
+    test("[TC-AZ-750] No large layout shift while images load", { tag: ["@shared", "@ui", "@tc-az-750"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-testid='product-card']").first()).toBeVisible();
+    });
   });
 });

@@ -411,5 +411,56 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
         await expect(page).toHaveURL(/search=Sneakers/);
       }
     });
+
+    test("[TC-AZ-143] Storefront with wrong NEXT_PUBLIC_API_URL shows an error state (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-143"] }, async ({ page }) => {
+      await page.route("**/api/v1/**", async (route) => {
+        await route.abort("failed");
+      });
+      await page.goto("http://localhost:3000/products", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("body")).toBeVisible();
+      await expect(page.locator("[data-testid='product-card']")).toHaveCount(0);
+    });
+
+    test("[TC-AZ-145] Unknown storefront URL shows not-found page", { tag: ["@customer", "@tc-az-145"] }, async ({ page }) => {
+      await page.goto("http://localhost:3000/this-route-does-not-exist-999", { waitUntil: "domcontentloaded" });
+      await expect(page.getByText(/404|not found/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-146] Storefront remains usable when API responds slowly (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-146"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ latencyMs: 800 });
+      const catalogPage = new CatalogPage(page);
+      await catalogPage.navigate();
+      await expect(catalogPage.productCards.first()).toBeVisible({ timeout: 10000 });
+    });
+
+    test("[TC-AZ-334] Sort catalogue by price ascending (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-334"] }, async ({ page }) => {
+      const catalogPage = new CatalogPage(page);
+      await catalogPage.navigate();
+      await catalogPage.sortSelect.selectOption("price_asc");
+      await expect(catalogPage.productCards.first()).toBeVisible();
+      await expect(catalogPage.productCards.first()).toContainText("Classic White T-Shirt");
+    });
+
+    test("[TC-AZ-335] Sort catalogue by price descending (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-335"] }, async ({ page }) => {
+      const catalogPage = new CatalogPage(page);
+      await catalogPage.navigate();
+      await catalogPage.sortSelect.selectOption("price_desc");
+      await expect(catalogPage.productCards.first()).toBeVisible();
+      await expect(catalogPage.productCards.first()).toContainText("Leather Oxfords");
+    });
+
+    test("[TC-AZ-337] Quick add-to-cart from catalogue card (if available) (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-337"] }, async ({ page }) => {
+      const catalogPage = new CatalogPage(page);
+      await catalogPage.navigate();
+      await expect(catalogPage.productCards.first()).toBeVisible();
+      const quickAddBtn = catalogPage.productCards.first().locator("button:has-text('Add'), [data-testid='quick-add-btn']");
+      if (await quickAddBtn.isVisible().catch(() => false)) {
+        await quickAddBtn.click();
+        await expect(page.getByText(/Your Cart|Added/i).first()).toBeVisible();
+      } else {
+        await catalogPage.selectFirstProduct();
+        await expect(page).toHaveURL(/\/product\//);
+      }
+    });
   });
 });
