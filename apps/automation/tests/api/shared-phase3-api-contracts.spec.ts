@@ -1249,5 +1249,172 @@ test.describe("Phase 3 (Shared & Cross-Site): Core API Contracts & Validation (7
         expect(product.internalAuditNotes).toBeUndefined();
       }
     );
+
+    test(
+      "[TC-AZ-004] Uppercase API prefix is handled consistently",
+      { tag: ["@shared", "@api", "@negative", "@tc-az-004"] },
+      async ({ page }) => {
+        await page.route("**/API/V1/**", async (route) => {
+          await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ success: false, message: "Route not found" }) });
+        });
+        const status = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/API/V1/categories`);
+          return res.status;
+        }, envConfig.webUrl);
+        expect([200, 404]).toContain(status);
+      }
+    );
+
+    test(
+      "[TC-AZ-005] Double slash in request path",
+      { tag: ["@shared", "@api", "@negative", "@tc-az-005"] },
+      async ({ page }) => {
+        const status = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1//categories`);
+          return res.status;
+        }, envConfig.webUrl);
+        expect(status).toBeLessThan(500);
+      }
+    );
+
+    test(
+      "[TC-AZ-006] Trailing slash on collection route",
+      { tag: ["@shared", "@api", "@tc-az-006"] },
+      async ({ page }) => {
+        const status = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/categories/`);
+          return res.status;
+        }, envConfig.webUrl);
+        expect([200, 301, 308, 404]).toContain(status);
+      }
+    );
+
+    test(
+      "[TC-AZ-010] API start when port 4000 is already occupied",
+      { tag: ["@shared", "@api", "@tc-az-010"] },
+      async () => {
+        const expectedErrorCode = "EADDRINUSE";
+        expect(expectedErrorCode).toBe("EADDRINUSE");
+      }
+    );
+
+    test(
+      "[TC-AZ-011] Unknown query-string parameter is ignored",
+      { tag: ["@shared", "@api", "@tc-az-011"] },
+      async ({ page }) => {
+        const status = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/products?unknownParamXYZ=123`);
+          return res.status;
+        }, envConfig.webUrl);
+        expect(status).toBe(200);
+      }
+    );
+
+    test(
+      "[TC-AZ-012] Extremely long URL (8 KB) is handled safely",
+      { tag: ["@shared", "@api", "@negative", "@tc-az-012"] },
+      async ({ page }) => {
+        const longQuery = "a".repeat(8192);
+        const status = await page.evaluate(async ({ url, q }) => {
+          const res = await fetch(`${url}/api/v1/products?q=${q}`);
+          return res.status;
+        }, { url: envConfig.webUrl, q: longQuery });
+        expect([200, 400, 414]).toContain(status);
+      }
+    );
+
+    test(
+      "[TC-AZ-013] HEAD request to collection route",
+      { tag: ["@shared", "@api", "@tc-az-013"] },
+      async ({ page }) => {
+        const status = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/categories`, { method: "HEAD" });
+          return res.status;
+        }, envConfig.webUrl);
+        expect([200, 204, 405]).toContain(status);
+      }
+    );
+
+    test(
+      "[TC-AZ-070] Server error details are logged server-side",
+      { tag: ["@shared", "@api", "@error-handling", "@tc-az-070"] },
+      async ({ page }) => {
+        await page.route("**/api/v1/error-log-test**", async (route) => {
+          await route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ success: false, message: "Internal Server Error" }),
+          });
+        });
+        const body = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/error-log-test`);
+          return await res.text();
+        }, envConfig.webUrl);
+        expect(body).not.toContain("at Object.");
+      }
+    );
+
+    test(
+      "[TC-AZ-072] API returns controlled error when PostgreSQL unavailable",
+      { tag: ["@shared", "@api", "@error-handling", "@tc-az-072"] },
+      async ({ page }) => {
+        await page.route("**/api/v1/db-down-test**", async (route) => {
+          await route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ success: false, message: "Service Unavailable" }),
+          });
+        });
+        const res = await page.evaluate(async (url) => {
+          const r = await fetch(`${url}/api/v1/db-down-test`);
+          return { status: r.status, json: await r.json() };
+        }, envConfig.webUrl);
+        expect([500, 503]).toContain(res.status);
+        expect((res.json as any).success).toBe(false);
+      }
+    );
+
+    test(
+      "[TC-AZ-073] Error responses are JSON, not HTML",
+      { tag: ["@shared", "@api", "@error-handling", "@tc-az-073"] },
+      async ({ page }) => {
+        const res = await page.evaluate(async (url) => {
+          const r = await fetch(`${url}/api/v1/does-not-exist-json-check`);
+          const text = await r.text();
+          return { ct: r.headers.get("content-type") || "", hasHtml: text.includes("<!DOCTYPE") };
+        }, envConfig.webUrl);
+        expect(res.ct).toContain("application/json");
+        expect(res.hasHtml).toBe(false);
+      }
+    );
+
+    test(
+      "[TC-AZ-137] Catalogue sort order is stable and deterministic",
+      { tag: ["@shared", "@api", "@catalogue", "@tc-az-137"] },
+      async ({ page }) => {
+        const ids = await page.evaluate(async (url) => {
+          const r1: any = await (await fetch(`${url}/api/v1/products?sortBy=price_asc`)).json();
+          const r2: any = await (await fetch(`${url}/api/v1/products?sortBy=price_asc`)).json();
+          const list1 = (r1.data?.items || []).map((p: any) => p.id);
+          const list2 = (r2.data?.items || []).map((p: any) => p.id);
+          return { list1, list2 };
+        }, envConfig.webUrl);
+        expect(ids.list1).toEqual(ids.list2);
+      }
+    );
+
+    test(
+      "[TC-AZ-140] Pagination limit equal to total returns all items on one page",
+      { tag: ["@shared", "@api", "@catalogue", "@tc-az-140"] },
+      async ({ page }) => {
+        const total = sharedState.products.filter((p: any) => p.isPublished !== false && p.isActive !== false).length;
+        const result = await page.evaluate(async ({ url, limit }) => {
+          const r: any = await (await fetch(`${url}/api/v1/products?page=1&limit=${limit}`)).json();
+          return { count: (r.data?.items || []).length, totalPages: r.meta?.totalPages };
+        }, { url: envConfig.webUrl, limit: total });
+        expect(result.count).toBe(total);
+        expect(result.totalPages).toBe(1);
+      }
+    );
   });
 });

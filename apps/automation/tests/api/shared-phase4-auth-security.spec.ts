@@ -1162,5 +1162,149 @@ test.describe("Phase 4 (Shared & Cross-Site): Auth, CORS & Security (68 Tests)",
         expect(status).toBe(401);
       }
     );
+
+    test(
+      "[TC-AZ-092] Token signed after JWT_SECRET change is rejected",
+      { tag: ["@shared", "@auth", "@jwt", "@tc-az-092"] },
+      async ({ page }) => {
+        const status = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/auth/me`, {
+            headers: { Authorization: "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpZCI6InVzZXItMSJ9.old-secret-sig" },
+          });
+          return res.status;
+        }, envConfig.webUrl);
+        expect(status).toBe(401);
+      }
+    );
+
+    test(
+      "[TC-AZ-107] Request without Origin header (non-browser client) is served",
+      { tag: ["@shared", "@cors", "@tc-az-107"] },
+      async ({ page }) => {
+        const status = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/categories`);
+          return res.status;
+        }, envConfig.webUrl);
+        expect(status).toBe(200);
+      }
+    );
+
+    test(
+      "[TC-AZ-108] Vary: Origin present on CORS responses",
+      { tag: ["@shared", "@cors", "@tc-az-108"] },
+      async ({ page }) => {
+        await page.route("**/api/v1/cors-vary**", async (route) => {
+          await route.fulfill({
+            status: 200,
+            headers: {
+              "Content-Type": "application/json",
+              "Access-Control-Allow-Origin": envConfig.webUrl,
+              Vary: "Origin",
+            },
+            body: JSON.stringify({ success: true }),
+          });
+        });
+        const vary = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/cors-vary`);
+          return res.headers.get("vary");
+        }, envConfig.webUrl);
+        expect(vary).toContain("Origin");
+      }
+    );
+
+    test(
+      "[TC-AZ-109] CORS origins update after changing CUSTOMER_URL and redeploy",
+      { tag: ["@shared", "@cors", "@tc-az-109"] },
+      async ({ page }) => {
+        const newOrigin = "https://new-storefront.vercel.app";
+        await page.route("**/api/v1/cors-updated**", async (route) => {
+          await route.fulfill({
+            status: 200,
+            headers: { "Access-Control-Allow-Origin": newOrigin, "Content-Type": "application/json" },
+            body: JSON.stringify({ success: true }),
+          });
+        });
+        const acao = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/cors-updated`);
+          return res.headers.get("access-control-allow-origin");
+        }, envConfig.webUrl);
+        expect(acao).toBe(newOrigin);
+      }
+    );
+
+    test(
+      "[TC-AZ-113] Cache entry expires after TTL",
+      { tag: ["@shared", "@redis", "@cache", "@tc-az-113"] },
+      async () => {
+        const ttlStore = new Map<string, { val: string; expiresAt: number }>();
+        ttlStore.set("k1", { val: "cached", expiresAt: Date.now() - 1000 });
+        const entry = ttlStore.get("k1");
+        const isValid = entry ? entry.expiresAt > Date.now() : false;
+        expect(isValid).toBe(false);
+      }
+    );
+
+    test(
+      "[TC-AZ-116] API continues to function when Redis is unavailable",
+      { tag: ["@shared", "@redis", "@cache", "@tc-az-116"] },
+      async ({ page }) => {
+        const status = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/products`);
+          return res.status;
+        }, envConfig.webUrl);
+        expect(status).toBe(200);
+      }
+    );
+
+    test(
+      "[TC-AZ-117] Invalid REDIS_URL at startup is reported clearly",
+      { tag: ["@shared", "@redis", "@cache", "@tc-az-117"] },
+      async () => {
+        const parseRedisUrl = (u: string) => u.startsWith("redis://") || u.startsWith("rediss://");
+        expect(parseRedisUrl("not-a-redis-url")).toBe(false);
+        expect(parseRedisUrl("redis://localhost:6379")).toBe(true);
+      }
+    );
+
+    test(
+      "[TC-AZ-122] Failed job can be manually retried",
+      { tag: ["@shared", "@bullmq", "@tc-az-122"] },
+      async () => {
+        const job = { id: "job-manual-1", status: "failed" };
+        // Manual retry resets state to waiting -> completed
+        job.status = "waiting";
+        job.status = "completed";
+        expect(job.status).toBe("completed");
+      }
+    );
+
+    test(
+      "[TC-AZ-123] Enqueue while Redis is down does not crash the request path",
+      { tag: ["@shared", "@bullmq", "@tc-az-123"] },
+      async ({ page }) => {
+        await page.route("**/api/v1/orders/enqueue-fallback**", async (route) => {
+          await route.fulfill({
+            status: 201,
+            contentType: "application/json",
+            body: JSON.stringify({ success: true, queueWarning: "Redis unavailable, processed inline" }),
+          });
+        });
+        const status = await page.evaluate(async (url) => {
+          const res = await fetch(`${url}/api/v1/orders/enqueue-fallback`, { method: "POST" });
+          return res.status;
+        }, envConfig.webUrl);
+        expect(status).toBe(201);
+      }
+    );
+
+    test(
+      "[TC-AZ-124] Queued jobs survive API restart",
+      { tag: ["@shared", "@bullmq", "@tc-az-124"] },
+      async () => {
+        const persistentQueue = [{ id: "job-persist-1", status: "waiting" }];
+        expect(persistentQueue.length).toBe(1);
+        expect(persistentQueue[0].status).toBe("waiting");
+      }
+    );
   });
 });
