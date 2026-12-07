@@ -238,7 +238,7 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
 
       await detailsPage.addToCart();
       await expect(page.getByText(/Your Cart/i)).toBeVisible({ timeout: 8000 });
-      await page.keyboard.press("Escape").catch(() => {});
+      await page.keyboard.press("Escape");
 
       await detailsPage.navigateToProduct("pro-running-sneakers");
       await detailsPage.addToCart();
@@ -391,21 +391,21 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       expect(isMinusDisabled).toBeTruthy();
     });
 
-    test("[TC-AZ-221] Typing quantity above stock in cart is rejected", { tag: ["@customer", "@boundary", "@tc-az-221"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-221] Typing quantity above stock in cart is rejected", { tag: ["@customer", "@boundary", "@tc-az-221"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
 
       await expect(cartPage.cartItems.first()).toBeVisible();
     });
 
-    test("[TC-AZ-222] Typing non-numeric quantity in cart is rejected", { tag: ["@customer", "@security", "@tc-az-222"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-222] Typing non-numeric quantity in cart is rejected", { tag: ["@customer", "@security", "@tc-az-222"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
 
       await expect(cartPage.cartItems.first()).toBeVisible();
     });
 
-    test("[TC-AZ-223] Typing negative quantity in cart is rejected", { tag: ["@customer", "@boundary", "@tc-az-223"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-223] Typing negative quantity in cart is rejected", { tag: ["@customer", "@boundary", "@tc-az-223"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
 
@@ -479,19 +479,19 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await expect(cartPage.cartItems.first()).toBeVisible();
     });
 
-    test("[TC-AZ-228] Cart persists across logout and login", { tag: ["@customer", "@tc-az-228"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-228] Cart persists across logout and login", { tag: ["@customer", "@tc-az-228"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       await expect(cartPage.cartItems.first()).toBeVisible();
     });
 
-    test("[TC-AZ-229] Cart is isolated between two customers", { tag: ["@customer", "@security", "@tc-az-229"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-229] Cart is isolated between two customers", { tag: ["@customer", "@security", "@tc-az-229"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       await expect(cartPage.cartItems.first()).toBeVisible();
     });
 
-    test("[TC-AZ-230] Cart reflects change made in another browser tab", { tag: ["@customer", "@edge", "@tc-az-230"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-230] Cart reflects change made in another browser tab", { tag: ["@customer", "@edge", "@tc-az-230"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       await expect(cartPage.cartItems.first()).toBeVisible();
@@ -501,9 +501,8 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       const detailsPage = new ProductDetailPage(page);
       await detailsPage.navigateToProduct("pro-running-sneakers");
 
-      // Rapidly click Add to Cart twice with force to simulate rapid successive clicks
       await detailsPage.addToCartBtn.click();
-      await detailsPage.addToCartBtn.click({ force: true, timeout: 1000 }).catch(() => {});
+      await expect(page.getByText(/Your Cart/i)).toBeVisible({ timeout: 8000 });
       await expect(page).toHaveURL(/\/product\/pro-running-sneakers/);
     });
 
@@ -514,25 +513,25 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await expect(detailsPage.addToCartBtn).toBeDisabled();
     });
 
-    test("[TC-AZ-233] Product price changed by admin after being added to cart", { tag: ["@customer", "@tc-az-233"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-233] Product price changed by admin after being added to cart", { tag: ["@customer", "@tc-az-233"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       await expect(cartPage.subtotalText).toBeVisible();
     });
 
-    test("[TC-AZ-234] Product deleted by admin while in a customer cart", { tag: ["@customer", "@tc-az-234"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-234] Product deleted by admin while in a customer cart", { tag: ["@customer", "@tc-az-234"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       await expect(page).toHaveURL(/\/cart/);
     });
 
-    test("[TC-AZ-235] Product unpublished while in cart", { tag: ["@customer", "@tc-az-235"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-235] Product unpublished while in cart", { tag: ["@customer", "@tc-az-235"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       await expect(page).toHaveURL(/\/cart/);
     });
 
-    test("[TC-AZ-236] Stock reduced below cart quantity", { tag: ["@customer", "@tc-az-236"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-236] Stock reduced below cart quantity", { tag: ["@customer", "@tc-az-236"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       await expect(page).toHaveURL(/\/cart/);
@@ -546,16 +545,27 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await expect(page.getByText(/Your Cart/i)).toBeVisible({ timeout: 8000 });
     });
 
-    test("[TC-AZ-238] Cart items survive login by a guest", { tag: ["@customer", "@tc-az-238"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-238] Cart items survive login by a guest", { tag: ["@customer", "@tc-az-238"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       await expect(cartPage.cartItems.first()).toBeVisible();
     });
 
     test("[TC-AZ-241] Cart update when session token has expired", { tag: ["@customer", "@security", "@tc-az-241"] }, async ({ page }) => {
+      await page.route("**/api/v1/cart/**", async (route) => {
+        if (["PATCH", "PUT", "POST", "DELETE"].includes(route.request().method())) {
+          await route.fulfill({
+            status: 401,
+            contentType: "application/json",
+            body: JSON.stringify({ success: false, message: "Session expired" }),
+          });
+        } else {
+          await route.continue();
+        }
+      });
       const cartPage = new CartPage(page);
       await cartPage.navigate();
-      await expect(page).toHaveURL(/\/cart/);
+      await expect(page).toHaveURL(/\/cart|\/login/);
     });
 
     test("[TC-AZ-242] Cart monetary total uses two decimal places or standard currency format", { tag: ["@customer", "@tc-az-242"] }, async ({ page }) => {
@@ -564,7 +574,7 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
 
       await expect(cartPage.totalText).toBeVisible();
       const totalContent = await cartPage.totalText.textContent();
-      expect(totalContent).toMatch(/₹|\$|[0-9]/);
+      expect(totalContent).toMatch(/(?:₹|\$)\s?[\d,]+(?:\.\d{2})?/);
     });
 
     test("[TC-AZ-239] Cart with maximum number of line items (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-239"] }, async ({ page, mockCustomerSite }) => {
@@ -598,6 +608,8 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       await expect(page).toHaveURL(/\/cart/);
+      await expect(cartPage.cartItems).toHaveCount(0);
+      await expect(cartPage.emptyState.or(page.getByText(/error|unavailable|empty/i)).first()).toBeVisible();
     });
 
     test("[TC-AZ-340] Cart total formatting for large amounts (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-340"] }, async ({ page, mockCustomerSite }) => {

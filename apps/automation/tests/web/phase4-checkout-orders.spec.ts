@@ -2,6 +2,7 @@ import { test, expect } from "../../src/fixtures/test-fixtures.js";
 import { envConfig } from "../../src/config/env.config.js";
 import { CheckoutPage } from "../../src/pages/customer/checkout.page.js";
 import { CustomerOrdersPage } from "../../src/pages/customer/orders.page.js";
+import { CatalogPage } from "../../src/pages/customer/catalog.page.js";
 import { mockCustomerUser, mockOrders, mockCart, mockEmptyCart } from "../../src/mocks/mock-data.js";
 import { NetworkMockHelper } from "../../src/mocks/network-mock.js";
 
@@ -138,7 +139,7 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       // No alert executes, value is treated purely as string text
       const val = await checkoutPage.addressLine1Input.inputValue();
       expect(val).toContain("<script>");
-      expect(page.locator("script:has-text('alert')")).toHaveCount(0);
+      await expect(page.locator("script:has-text('alert')")).toHaveCount(0);
     });
 
     test("[TC-AZ-297] Checkout order summary matches cart", { tag: ["@customer", "@tc-az-297"] }, async ({ page }) => {
@@ -321,11 +322,21 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       await checkoutPage.placeOrder();
 
       await expect(page).toHaveURL(/\/order-confirmation\//);
-      expect(submittedPayload).toBeDefined();
+      expect(submittedPayload).not.toBeNull();
     });
 
-    test("[TC-AZ-309] Initial order status after creation", { tag: ["@customer", "@tc-az-309"] }, async ({ page }) => {
-      expect(["CONFIRMED", "PENDING", "PROCESSING"]).toContain(mockOrders[0].status);
+    test("[TC-AZ-309] Initial order status after creation", { tag: ["@customer", "@tc-az-309"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: true });
+      const checkoutPage = new CheckoutPage(page);
+      await checkoutPage.navigate();
+      await checkoutPage.selectExistingAddress(0);
+      await checkoutPage.selectPaymentMethod("COD");
+      await checkoutPage.placeOrder();
+      await expect(page).toHaveURL(/\/order-confirmation\//);
+      await expect(page.getByRole("heading", { name: /Order Placed/i })).toBeVisible();
+      const ordersPage = new CustomerOrdersPage(page);
+      await ordersPage.navigate();
+      await expect(ordersPage.orderItems.first()).toContainText(/CONFIRMED|PENDING|PROCESSING/i);
     });
 
     test("[TC-AZ-310] Checkout with expired session", { tag: ["@customer", "@security", "@tc-az-310"] }, async ({ page, mockCustomerSite }) => {
@@ -524,9 +535,12 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
 
       // Only orders belonging to authenticated user are rendered
       const orderCards = ordersPage.orderItems;
+      await expect(orderCards.first()).toBeVisible();
       const count = await orderCards.count();
+      expect(count).toBeGreaterThan(0);
       for (let i = 0; i < count; i++) {
         await expect(orderCards.nth(i)).toBeVisible();
+        await expect(orderCards.nth(i)).not.toContainText("other-customer-order");
       }
     });
 
@@ -659,6 +673,8 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
       const ordersPage = new CustomerOrdersPage(page);
       await ordersPage.navigate();
       await expect(page).toHaveURL(/\/orders/);
+      await expect(ordersPage.orderItems).toHaveCount(0);
+      await expect(page.getByText(/error|failed|unable|no orders/i).first()).toBeVisible();
     });
 
     test("[TC-AZ-327] Order date and time are displayed correctly (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-327"] }, async ({ page, mockCustomerSite }) => {

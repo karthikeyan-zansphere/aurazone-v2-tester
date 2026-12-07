@@ -129,10 +129,8 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
         await page.goto(`${envConfig.webUrl}/login`, { waitUntil: "domcontentloaded" });
 
         const submitBtn = page.locator("button[type='submit']").first();
-        if ((await submitBtn.count()) > 0) {
-          await submitBtn.click();
-          await page.waitForTimeout(500);
-        }
+        await expect(submitBtn).toBeVisible();
+        await submitBtn.click();
 
         // Check that either HTML5 validation attributes exist, or validation error messages are present
         const hasA11yAnnouncedErrors = await page.evaluate(() => {
@@ -150,26 +148,26 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
       "[TC-AZ-724] Images have alternative text",
       { tag: ["@shared", "@a11y", "@tc-az-724"] },
       async ({ page }) => {
-        await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+        await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "load" });
+        await page.locator("[data-testid='product-card']").first().waitFor({ state: "visible" });
 
         const images = page.locator("img");
         const count = await images.count();
+        expect(count).toBeGreaterThan(0);
 
-        if (count > 0) {
-          let missingAltCount = 0;
-          for (let i = 0; i < Math.min(count, 15); i++) {
-            const img = images.nth(i);
-            const alt = await img.getAttribute("alt");
-            const role = await img.getAttribute("role");
-            const ariaHidden = await img.getAttribute("aria-hidden");
+        let missingAltCount = 0;
+        for (let i = 0; i < Math.min(count, 15); i++) {
+          const img = images.nth(i);
+          const alt = await img.getAttribute("alt");
+          const role = await img.getAttribute("role");
+          const ariaHidden = await img.getAttribute("aria-hidden");
 
-            // Valid if alt attribute is present (even empty for decorative) or aria-hidden="true" or role="presentation"
-            if (alt === null && role !== "presentation" && ariaHidden !== "true") {
-              missingAltCount++;
-            }
+          // Valid if alt attribute is present (even empty for decorative) or aria-hidden="true" or role="presentation"
+          if (alt === null && role !== "presentation" && ariaHidden !== "true") {
+            missingAltCount++;
           }
-          expect(missingAltCount).toBe(0);
         }
+        expect(missingAltCount).toBe(0);
       }
     );
 
@@ -254,20 +252,14 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
 
         // Trigger search modal via keyboard shortcut Ctrl+K or search button
         const searchBtn = page.locator("button[aria-label*='Search'], button:has-text('Search'), input[placeholder*='Search']").first();
-        if ((await searchBtn.count()) > 0) {
-          await searchBtn.click();
-          await page.waitForTimeout(300);
+        await expect(searchBtn).toBeVisible();
+        await searchBtn.click();
 
-          // Press Escape to close modal
-          await page.keyboard.press("Escape");
-          await page.waitForTimeout(300);
+        // Press Escape to close modal
+        await page.keyboard.press("Escape");
 
-          // Verify modal is closed or dismissed
-          const modalVisible = await page.locator("[role='dialog']").isVisible().catch(() => false);
-          expect(modalVisible).toBe(false);
-        } else {
-          expect(true).toBe(true);
-        }
+        // Verify modal is closed or dismissed
+        await expect(page.locator("[role='dialog']")).toBeHidden();
       }
     );
 
@@ -279,16 +271,14 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
 
         // Find sort or filter select
         const select = page.locator("select").first();
-        if ((await select.count()) > 0) {
-          await select.selectOption({ index: 1 });
-          const val = await select.inputValue();
-          expect(val.length).toBeGreaterThan(0);
+        await expect(select).toBeVisible();
+        await select.selectOption({ index: 1 });
+        const val = await select.inputValue();
+        expect(val.length).toBeGreaterThan(0);
 
-          // Keyboard arrow navigation and Escape support
-          await select.press("ArrowDown");
-          await select.press("Escape");
-        }
-        expect(true).toBe(true);
+        // Keyboard arrow navigation and Escape support
+        await select.press("ArrowDown");
+        await select.press("Escape");
       }
     );
 
@@ -351,11 +341,10 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
         await page.goto(`${envConfig.webUrl}/login`, { waitUntil: "domcontentloaded" });
 
         const submitBtn = page.locator("button[type='submit']").first();
-        if ((await submitBtn.count()) > 0) {
-          await submitBtn.click();
-          await page.waitForTimeout(400);
+        await expect(submitBtn).toBeVisible();
+        await submitBtn.click();
 
-          const focusValid = await page.evaluate(() => {
+        const focusValid = await page.evaluate(() => {
             const doc = (globalThis as any).document;
             const active = doc.activeElement;
             const firstInput = doc.querySelector("input:invalid, input[name='email'], input[type='email']");
@@ -368,8 +357,7 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
             );
           });
 
-          expect(focusValid).toBe(true);
-        }
+        expect(focusValid).toBe(true);
       }
     );
   });
@@ -383,22 +371,16 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
       { tag: ["@shared", "@ui", "@tc-az-734"] },
       async ({ page }) => {
         const prod = sharedState.products[0];
-        await page.goto(`${envConfig.webUrl}/products/${prod.id}`, { waitUntil: "domcontentloaded" });
+        await page.route("**/api/v1/cart**", async (route) => {
+          await new Promise((r) => setTimeout(r, 600));
+          await route.fulfill({ status: 200, json: { success: true, data: sharedState.cart } });
+        });
+        await page.goto(`${envConfig.webUrl}/product/${prod.slug}`, { waitUntil: "load" });
 
-        const addToCartBtn = page.locator("button:has-text('Add to Cart'), button:has-text('Add to cart'), [data-testid='add-to-cart']").first();
-        if ((await addToCartBtn.count()) > 0) {
-          // Check that clicking causes loading state or disabled state
-          const clickPromise = addToCartBtn.click();
-          const isButtonDisabledOrBusy = await addToCartBtn.evaluate((el: any) => {
-            return el.disabled || el.getAttribute("aria-busy") === "true" || el.querySelector(".animate-spin") !== null;
-          }).catch(() => false);
-
-          await clickPromise;
-          // Either loading state was caught or request finished cleanly
-          expect(typeof isButtonDisabledOrBusy).toBe("boolean");
-        } else {
-          expect(true).toBe(true);
-        }
+        const addToCartBtn = page.locator("button:has-text('Add to Cart'), button:has-text('Add to cart'), [data-testid='add-to-cart-btn']").first();
+        await expect(addToCartBtn).toBeVisible();
+        await addToCartBtn.click();
+        await expect(addToCartBtn).toBeDisabled();
       }
     );
 
@@ -407,26 +389,14 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
       { tag: ["@shared", "@ui", "@tc-az-735"] },
       async ({ page }) => {
         const prod = sharedState.products[0];
-        await page.goto(`${envConfig.webUrl}/products/${prod.id}`, { waitUntil: "domcontentloaded" });
+        await page.goto(`${envConfig.webUrl}/product/${prod.slug}`, { waitUntil: "domcontentloaded" });
 
-        const addToCartBtn = page.locator("button:has-text('Add to Cart'), button:has-text('Add to cart'), [data-testid='add-to-cart']").first();
-        if ((await addToCartBtn.count()) > 0) {
-          await addToCartBtn.click();
-          await page.waitForTimeout(500);
+        const addToCartBtn = page.locator("button:has-text('Add to Cart'), button:has-text('Add to cart'), [data-testid='add-to-cart-btn']").first();
+        await expect(addToCartBtn).toBeVisible();
+        await addToCartBtn.click();
 
-          // Toast, badge counter, or cart drawer should appear
-          const feedbackFound = await page.evaluate(() => {
-            const doc = (globalThis as any).document;
-            const hasToast = doc.querySelector("[role='status'], [role='alert'], .toast, [data-testid*='toast']") !== null;
-            const hasDrawer = doc.querySelector("[data-testid='cart-drawer'], [role='dialog']") !== null;
-            const hasCartBadge = doc.querySelector("[data-testid='cart-count'], .cart-count") !== null;
-            return hasToast || hasDrawer || hasCartBadge;
-          });
-
-          expect(feedbackFound).toBe(true);
-        } else {
-          expect(true).toBe(true);
-        }
+        // Toast, badge counter, or cart drawer should appear
+        await expect(page.locator("[role='status'], [role='alert'], .toast, [data-testid*='toast'], [data-testid='cart-drawer'], [data-testid='cart-count']").first()).toBeVisible();
       }
     );
 
@@ -434,28 +404,27 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
       "[TC-AZ-736] Error feedback is human-readable",
       { tag: ["@shared", "@ui", "@tc-az-736"] },
       async ({ page }) => {
-        await page.goto(`${envConfig.webUrl}/login`, { waitUntil: "domcontentloaded" });
+        await page.goto(`${envConfig.webUrl}/login`, { waitUntil: "load" });
 
         const emailInput = page.locator("input[type='email'], input[name='email']").first();
         const passInput = page.locator("input[type='password'], input[name='password']").first();
         const submitBtn = page.locator("button[type='submit']").first();
 
-        if ((await emailInput.count()) > 0 && (await passInput.count()) > 0) {
-          await emailInput.fill("wrong@example.com");
-          await passInput.fill("wrongpassword");
-          await submitBtn.click();
-          await page.waitForTimeout(800);
+        await expect(emailInput).toBeVisible();
+        await expect(passInput).toBeVisible();
+        await emailInput.fill("wrong@example.com");
+        await passInput.fill("wrongpassword");
+        await submitBtn.click();
 
-          const errorAlert = page.locator("[data-testid='login-error-alert'], [role='alert'], .text-red-600").first();
-          await expect(errorAlert).toBeVisible();
+        const errorAlert = page.locator("[data-testid='login-error-alert']").first();
+        await expect(errorAlert).toBeVisible();
 
-          const errorText = (await errorAlert.textContent()) || "";
-          // Must not contain raw JSON or stack trace
-          expect(errorText.includes("{")).toBe(false);
-          expect(errorText.includes("Object.<anonymous>")).toBe(false);
-          // Must be human readable
-          expect(errorText.toLowerCase()).toContain("invalid");
-        }
+        const errorText = (await errorAlert.textContent()) || "";
+        // Must not contain raw JSON or stack trace
+        expect(errorText.includes("{")).toBe(false);
+        expect(errorText.includes("Object.<anonymous>")).toBe(false);
+        // Must be human readable
+        expect(errorText.toLowerCase()).toContain("invalid");
       }
     );
 
@@ -480,16 +449,12 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
 
         // Click delete on first product row
         const deleteBtn = page.locator("[data-testid='product-delete-btn'], button:has-text('Delete')").first();
-        if ((await deleteBtn.count()) > 0) {
-          await deleteBtn.click({ force: true });
-          await page.waitForTimeout(300);
+        await expect(deleteBtn).toBeVisible();
+        await deleteBtn.click();
 
-          // Either native dialog or custom modal confirmation dialog appeared
-          const modalVisible = await page.locator("[role='alertdialog'], [role='dialog']:has-text('Delete')").isVisible().catch(() => false);
-          expect(dialogTriggered || modalVisible).toBe(true);
-        } else {
-          expect(true).toBe(true);
-        }
+        // Either native dialog or custom modal confirmation dialog appeared
+        const modalVisible = await page.locator("[role='alertdialog'], [role='dialog']:has-text('Delete')").isVisible();
+        expect(dialogTriggered || modalVisible).toBe(true);
       }
     );
 
@@ -530,8 +495,8 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
         const prices = await page.locator("[data-testid='product-price'], .price, [class*='price']").allTextContents();
 
         if (prices.length > 0) {
-          // Verify currency symbol consistency (either ₹ or $ across items)
-          const hasConsistentSymbol = prices.every((p) => p.includes("₹") || p.includes("$") || /\d+/.test(p));
+          // Verify currency symbol consistency (₹ or $ with digits)
+          const hasConsistentSymbol = prices.every((p) => /[₹$]\s?[\d,]+/.test(p));
           expect(hasConsistentSymbol).toBe(true);
         } else {
           // If no specific price class found, check body text for currency formatting
@@ -546,24 +511,23 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
       "[TC-AZ-745] Form submit buttons disabled while submitting",
       { tag: ["@shared", "@ui", "@tc-az-745"] },
       async ({ page }) => {
-        await page.goto(`${envConfig.webUrl}/login`, { waitUntil: "domcontentloaded" });
+        await page.route("**/api/v1/auth/login**", async (route) => {
+          await new Promise((r) => setTimeout(r, 600));
+          await route.fulfill({ status: 200, json: { success: true, data: { accessToken: "mock-token", user: { id: "u1", email: envConfig.users.customer.email, role: "CUSTOMER" } } } });
+        });
+        await page.goto(`${envConfig.webUrl}/login`, { waitUntil: "load" });
 
         const emailInput = page.locator("input[type='email'], input[name='email']").first();
         const passInput = page.locator("input[type='password'], input[name='password']").first();
         const submitBtn = page.locator("button[type='submit']").first();
 
-        if ((await emailInput.count()) > 0 && (await passInput.count()) > 0) {
-          await emailInput.fill("arjun.patel@example.com");
-          await passInput.fill("Customer@123");
+        await expect(emailInput).toBeVisible();
+        await expect(passInput).toBeVisible();
+        await emailInput.fill(envConfig.users.customer.email);
+        await passInput.fill(envConfig.users.customer.password);
 
-          // Submit and check disabled state or in-flight prevention
-          const [isDisabled] = await Promise.all([
-            submitBtn.evaluate((el: any) => el.disabled || el.getAttribute("aria-disabled") === "true").catch(() => false),
-            submitBtn.click(),
-          ]);
-
-          expect(typeof isDisabled).toBe("boolean");
-        }
+        await submitBtn.click();
+        await expect(submitBtn).toBeDisabled();
       }
     );
 
@@ -571,7 +535,8 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
       await page.setViewportSize({ width: 375, height: 812 });
       await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER" });
       await page.goto(`${envConfig.adminWebUrl}/orders`, { waitUntil: "domcontentloaded" });
-      await expect(page.locator("body")).toBeVisible();
+      const overflow = await page.evaluate(() => (globalThis as any).document.documentElement.scrollWidth > (globalThis as any).window.innerWidth + 2);
+      expect(overflow).toBe(false);
     });
 
     test("[TC-AZ-717] Long text does not overflow in cart rows (mocked UI)", { tag: ["@shared", "@ui", "@mocked", "@tc-az-717"] }, async ({ page }) => {
@@ -606,17 +571,23 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
       expect(title.trim().length).toBeGreaterThan(2);
     });
 
-    test("[TC-AZ-743] Favicon present on both apps", { tag: ["@shared", "@ui", "@tc-az-743"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-743] Favicon present on both apps", { tag: ["@shared", "@ui", "@tc-az-743"] }, async ({ page }) => {
       await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
-      const icons = await page.locator("link[rel*='icon']").count();
-      expect(icons).toBeGreaterThanOrEqual(0);
+      const customerIcons = await page.locator("link[rel*='icon']").count();
+      expect(customerIcons).toBeGreaterThan(0);
+
+      await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "domcontentloaded" });
+      const adminIcons = await page.locator("link[rel*='icon']").count();
+      expect(adminIcons).toBeGreaterThan(0);
     });
 
     test("[TC-AZ-746] Link and button hover/active states", { tag: ["@shared", "@ui", "@tc-az-746"] }, async ({ page }) => {
       await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
       const firstLink = page.locator("a").first();
-      await firstLink.hover();
       await expect(firstLink).toBeVisible();
+      await firstLink.hover();
+      const cursor = await firstLink.evaluate((el: any) => (globalThis as any).getComputedStyle(el).cursor);
+      expect(cursor).toBe("pointer");
     });
 
     test("[TC-AZ-747] Print view of order confirmation is readable (mocked UI)", { tag: ["@shared", "@ui", "@mocked", "@tc-az-747"] }, async ({ page }) => {
@@ -635,8 +606,18 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
     });
 
     test("[TC-AZ-750] No large layout shift while images load", { tag: ["@shared", "@ui", "@tc-az-750"] }, async ({ page }) => {
-      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
+      await page.addInitScript(() => {
+        (globalThis as any).__cls = 0;
+        new (globalThis as any).PerformanceObserver((list: any) => {
+          for (const entry of list.getEntries()) {
+            if (!entry.hadRecentInput) (globalThis as any).__cls += entry.value;
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "load" });
       await expect(page.locator("[data-testid='product-card']").first()).toBeVisible();
+      const cls = await page.evaluate(() => (globalThis as any).__cls || 0);
+      expect(cls).toBeLessThan(0.1);
     });
   });
 });

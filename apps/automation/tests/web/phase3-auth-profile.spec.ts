@@ -28,6 +28,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-243] Register a new customer with valid data", { tag: ["@customer", "@smoke", "@tc-az-243"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.register({
         fullName: "Rahul Sharma",
@@ -42,34 +43,37 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-244] Registration with already registered email", { tag: ["@customer", "@tc-az-244"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.register({
         fullName: "Duplicate User",
-        email: "existing@example.com",
+        email: envConfig.users.customer.email,
         password: "Password@123",
       });
 
       await expect(registerPage.errorMessage).toBeVisible();
-      await expect(registerPage.errorMessage).toContainText(/already registered/i);
+      await expect(registerPage.errorMessage).toContainText(/already registered|already exists|in use/i);
     });
 
     test("[TC-AZ-245] Registration email uniqueness is case-insensitive", { tag: ["@customer", "@tc-az-245"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.register({
         fullName: "Case Test",
-        email: "EXISTING@EXAMPLE.COM",
+        email: envConfig.users.customer.email.toUpperCase(),
         password: "Password@123",
       });
 
       await expect(registerPage.errorMessage).toBeVisible();
-      await expect(registerPage.errorMessage).toContainText(/already registered/i);
+      await expect(registerPage.errorMessage).toContainText(/already registered|already exists|in use/i);
     });
 
     test("[TC-AZ-246] Registration with empty form", { tag: ["@customer", "@tc-az-246"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.submitBtn.click();
       // Browser prevents navigation due to HTML5 required fields
@@ -79,6 +83,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-247] Registration with invalid email format", { tag: ["@customer", "@tc-az-247"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.emailInput.fill("invalid-email-format");
       await registerPage.passwordInput.fill("Password@123");
@@ -90,6 +95,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-248] Registration with missing password", { tag: ["@customer", "@tc-az-248"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.emailInput.fill("valid.email@example.com");
       await registerPage.submitBtn.click();
@@ -100,6 +106,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-249] Registration with leading/trailing spaces in email", { tag: ["@customer", "@tc-az-249"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.register({
         fullName: "Spaces User",
@@ -113,6 +120,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-250] Registration with HTML in name field", { tag: ["@customer", "@security", "@tc-az-250"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.register({
         fullName: "<b>XSS Test</b>",
@@ -129,6 +137,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-251] Registration with very long name (500 chars)", { tag: ["@customer", "@boundary", "@tc-az-251"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       const longName = "A".repeat(500);
       await registerPage.register({
@@ -143,6 +152,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-252] Registration with emoji in name", { tag: ["@customer", "@tc-az-252"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.register({
         fullName: "Aura 🌟 Customer 🚀",
@@ -156,6 +166,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-254] Double-clicking Register creates only one account", { tag: ["@customer", "@edge", "@tc-az-254"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.nameInput.fill("Fast Clicker");
       await registerPage.emailInput.fill("fast.clicker@example.com");
@@ -168,6 +179,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-255] Registration validation matches server validation", { tag: ["@customer", "@tc-az-255"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       // Check minLength attribute on password field
       const minLength = await registerPage.passwordInput.getAttribute("minlength");
@@ -175,14 +187,23 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     });
 
     test("[TC-AZ-257] Registered customer is not given admin access", { tag: ["@customer", "@security", "@tc-az-257"] }, async ({ page }) => {
-      // Normal customer accounts have role "CUSTOMER"
-      expect(mockCustomerUser.role).toBe("CUSTOMER");
-      expect(mockCustomerUser.role).not.toBe("SUPER_ADMIN");
+      const loginPage = new CustomerLoginPage(page);
+      await loginPage.navigate();
+      await page.waitForLoadState("load");
+      await loginPage.login(envConfig.users.customer.email, envConfig.users.customer.password);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
+
+      const adminApiStatus = await page.evaluate(async (apiUrl) => {
+        const res = await fetch(`${apiUrl}/admin/users`, { credentials: "include" });
+        return res.status;
+      }, envConfig.apiUrl);
+      expect([401, 403]).toContain(adminApiStatus);
     });
 
     test("[TC-AZ-258] Password is not shown in plain text while typing", { tag: ["@customer", "@security", "@tc-az-258"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       const type = await registerPage.passwordInput.getAttribute("type");
       expect(type).toBe("password");
@@ -270,7 +291,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-267] Login with leading/trailing spaces in email", { tag: ["@customer", "@tc-az-267"] }, async ({ page }) => {
       const loginPage = new CustomerLoginPage(page);
       await loginPage.navigate();
-
+      await page.waitForLoadState("load");
       await loginPage.login("  arjun.patel@example.com  ", "Customer@123");
       await expect(page).toHaveURL(envConfig.webHomeRegex);
     });
@@ -278,7 +299,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-268] Login email is case-insensitive", { tag: ["@customer", "@tc-az-268"] }, async ({ page }) => {
       const loginPage = new CustomerLoginPage(page);
       await loginPage.navigate();
-
+      await page.waitForLoadState("load");
       await loginPage.login("ARJUN.PATEL@EXAMPLE.COM", "Customer@123");
       await expect(page).toHaveURL(envConfig.webHomeRegex);
     });
@@ -459,16 +480,17 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     test("[TC-AZ-253] Registration form retains entered values after validation error (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-253"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
 
       await registerPage.register({
         fullName: "Retained Name",
-        email: "existing@example.com",
+        email: envConfig.users.customer.email,
         password: "Password@123",
       });
 
       await expect(registerPage.errorMessage).toBeVisible();
       await expect(registerPage.nameInput).toHaveValue("Retained Name");
-      await expect(registerPage.emailInput).toHaveValue("existing@example.com");
+      await expect(registerPage.emailInput).toHaveValue(envConfig.users.customer.email);
     });
 
     test("[TC-AZ-256] Registration page when API is unreachable (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-256"] }, async ({ page }) => {
@@ -477,6 +499,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       });
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
       await registerPage.register({
         fullName: "Offline User",
         email: "offline@example.com",
@@ -507,7 +530,7 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       await page.waitForTimeout(250);
 
       await loginPage.login("arjun.patel@example.com", "Customer@123");
-      await expect(page).toHaveURL(/\/orders|localhost:3000\/?$/);
+      await expect(page).toHaveURL(new RegExp(`/orders|${envConfig.webHost}/?$`));
     });
 
     test("[TC-AZ-276] Login in two browsers for the same account (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-276"] }, async ({ browser }) => {
@@ -521,11 +544,13 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
 
       const login1 = new CustomerLoginPage(p1);
       await login1.navigate();
+      await p1.waitForLoadState("load");
       await login1.login("arjun.patel@example.com", "Customer@123");
       await expect(p1).toHaveURL(envConfig.webHomeRegex);
 
       const login2 = new CustomerLoginPage(p2);
       await login2.navigate();
+      await p2.waitForLoadState("load");
       await login2.login("arjun.patel@example.com", "Customer@123");
       await expect(p2).toHaveURL(envConfig.webHomeRegex);
 

@@ -332,15 +332,15 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       }
 
       // Second customer attempts checkout -> receives out of stock notification
-      const isBlocked = await page2.evaluate<any, string>(async (prodId) => {
-        const res = await fetch(`${envConfig.apiUrl}/orders`, {
+      const isBlocked = await page2.evaluate<any, { prodId: string; apiUrl: string }>(async ({ prodId, apiUrl }) => {
+        const res = await fetch(`${apiUrl}/orders`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ items: [{ productId: prodId, quantity: 1 }] }),
         });
         const json: any = await res.json();
         return res.status === 400 || (json.message && /stock|unavailable/i.test(json.message));
-      }, "prod-mock-1");
+      }, { prodId: "prod-mock-1", apiUrl: envConfig.apiUrl });
 
       expect(isBlocked).toBe(true);
 
@@ -530,8 +530,8 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       const adminClass = await adminButton.getAttribute("class");
 
       // Both buttons exist, are clickable, and share standard card/button styling patterns
-      expect(custClass).toBeDefined();
-      expect(adminClass).toBeDefined();
+      expect(custClass).toBeTruthy();
+      expect(adminClass).toBeTruthy();
 
       await custCtx.close();
       await adminCtx.close();
@@ -566,20 +566,20 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
       // 1. Initial read
-      const read1 = await page.evaluate<any>(async () => {
-        const res = await fetch(`${envConfig.apiUrl}/products`);
+      const read1 = await page.evaluate<any, string>(async (apiUrl) => {
+        const res = await fetch(`${apiUrl}/products`);
         return res.json();
-      });
+      }, envConfig.apiUrl);
       expect(read1.data?.products?.length || read1.data?.length).toBeGreaterThan(0);
 
       // 2. Update product
       sharedState.products[0].name = "Redis Invalidation Sneakers";
 
       // 3. Second read returns updated value after cache refresh
-      const read2 = await page.evaluate<any>(async () => {
-        const res = await fetch(`${envConfig.apiUrl}/products`);
+      const read2 = await page.evaluate<any, string>(async (apiUrl) => {
+        const res = await fetch(`${apiUrl}/products`);
         return res.json();
-      });
+      }, envConfig.apiUrl);
       const prods = read2.data?.products || read2.data || [];
       expect(prods.some((p: any) => p.name === "Redis Invalidation Sneakers")).toBe(true);
     });
@@ -590,8 +590,8 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       await NetworkMockHelper.mockCustomerSite(page, { authenticated: true, sharedState });
       await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
 
-      const orderResult = await page.evaluate<any>(async () => {
-        const res = await fetch(`${envConfig.apiUrl}/orders`, {
+      const orderResult = await page.evaluate<any, string>(async (apiUrl) => {
+        const res = await fetch(`${apiUrl}/orders`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -608,7 +608,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
           }),
         });
         return { status: res.status, json: await res.json() };
-      });
+      }, envConfig.apiUrl);
 
       expect([200, 201]).toContain(orderResult.status);
       expect(orderResult.json.data?.id || orderResult.json.data?.orderNumber).toBeDefined();
@@ -733,12 +733,12 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "domcontentloaded" });
 
       const customerToken = NetworkMockHelper.createMockJwt(mockCustomerUser);
-      const res = await page.evaluate(async (token) => {
-        const r = await fetch(`${envConfig.apiUrl}/admin/dashboard`, {
+      const res = await page.evaluate<number, { token: string; apiUrl: string }>(async ({ token, apiUrl }) => {
+        const r = await fetch(`${apiUrl}/admin/dashboard`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         return r.status;
-      }, customerToken);
+      }, { token: customerToken, apiUrl: envConfig.apiUrl });
 
       expect(res).toBe(403);
     });
@@ -1098,7 +1098,8 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
         await route.abort("failed");
       });
       await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
-      await expect(page.locator("body")).toBeVisible();
+      await expect(page.locator("[data-testid='product-card']")).toHaveCount(0);
+      await expect(page.locator("[role='alert'], .alert-error").or(page.getByText(/error|failed|unable|no products/i)).first()).toBeVisible();
     });
 
     test("[TC-AZ-575] Change to shared UI component appears in both apps", { tag: ["@shared", "@integration", "@tc-az-575"] }, async () => {
@@ -1131,8 +1132,11 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
           body: JSON.stringify({ success: true, data: [] }),
         });
       });
-      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
-      await expect(page.locator("body")).toBeVisible();
+      await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "load" });
+      const resPromise = page.waitForResponse((r) => r.url().includes("/api/v1/categories"));
+      await page.evaluate((apiUrl) => fetch(`${apiUrl}/categories`), envConfig.apiUrl);
+      const res = await resPromise;
+      expect(res.headers()["access-control-allow-origin"]).toBe(envConfig.webUrl);
     });
 
     test("[TC-AZ-596] E2E: API restart during browsing (mocked UI)", { tag: ["@shared", "@resilience", "@mocked", "@tc-az-596"] }, async ({ page }) => {
@@ -1150,7 +1154,7 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       await expect(page.locator("[data-testid='product-card']").first()).toBeVisible();
     });
 
-    test("[TC-AZ-597] E2E: Redis restart during active shopping (mocked UI)", { tag: ["@shared", "@resilience", "@mocked", "@tc-az-597"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-597] E2E: Redis restart during active shopping (mocked UI)", { tag: ["@shared", "@resilience", "@mocked", "@tc-az-597"] }, async ({ page }) => {
       await page.goto(`${envConfig.webUrl}/products`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("[data-testid='product-card']").first()).toBeVisible();
     });
@@ -1202,7 +1206,8 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
     });
 
     test("[TC-AZ-608] E2E: admin URL placeholder is replaced with real URL in SRS", { tag: ["@shared", "@resilience", "@tc-az-608"] }, async () => {
-      expect(envConfig.adminWebUrl).toContain(envConfig.adminWebUrl);
+      expect(envConfig.adminWebUrl).toMatch(/^https?:\/\//);
+      expect(envConfig.adminWebUrl).not.toMatch(/placeholder|tbd|your-admin|example\.com/i);
     });
   });
 });

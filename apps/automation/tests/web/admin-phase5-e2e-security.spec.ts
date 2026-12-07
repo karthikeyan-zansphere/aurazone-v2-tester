@@ -237,21 +237,21 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
       const saToken = NetworkMockHelper.createMockJwt(mockSuperAdminUser);
 
       // 1. Admin list includes draft products
-      const adminProducts = await page.evaluate<any, string>(async (token) => {
-        const res = await fetch(`${envConfig.apiUrl}/admin/products`, {
+      const adminProducts = await page.evaluate<any, { token: string; apiUrl: string }>(async ({ token, apiUrl }) => {
+        const res = await fetch(`${apiUrl}/admin/products`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         return res.json();
-      }, saToken);
+      }, { token: saToken, apiUrl: envConfig.apiUrl });
 
       const adminList = adminProducts.data?.products || adminProducts.data || [];
       expect(adminList.some((p: any) => p.isActive === false)).toBe(true);
 
       // 2. Anonymous public product list never leaks draft products
-      const publicProducts = await page.evaluate<any>(async () => {
-        const res = await fetch(`${envConfig.apiUrl}/products`);
+      const publicProducts = await page.evaluate<any, string>(async (apiUrl) => {
+        const res = await fetch(`${apiUrl}/products`);
         return res.json();
-      });
+      }, envConfig.apiUrl);
 
       const publicList = publicProducts.data?.products || publicProducts.data || [];
       expect(publicList.length).toBeGreaterThan(0);
@@ -318,6 +318,7 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
       const box = await usersPage.createAdminBtn.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(375);
       expect(box!.x + box!.width).toBeLessThanOrEqual(375);
     });
 

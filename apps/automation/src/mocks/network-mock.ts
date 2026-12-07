@@ -332,9 +332,9 @@ export class NetworkMockHelper {
 
       const sort = urlObj.searchParams.get("sortBy") || urlObj.searchParams.get("sort") || "";
       if (sort === "price_asc" || sort === "price-asc" || sort === "price:asc") {
-        filtered.sort((a, b) => Number(a.price) - Number(b.price));
+        filtered.sort((a, b) => Number(a.price ?? a.basePrice ?? 0) - Number(b.price ?? b.basePrice ?? 0));
       } else if (sort === "price_desc" || sort === "price-desc" || sort === "price:desc") {
-        filtered.sort((a, b) => Number(b.price) - Number(a.price));
+        filtered.sort((a, b) => Number(b.price ?? b.basePrice ?? 0) - Number(a.price ?? a.basePrice ?? 0));
       }
 
       await this.jsonResponse(
@@ -439,9 +439,9 @@ export class NetworkMockHelper {
 
       const sort = urlObj.searchParams.get("sortBy") || urlObj.searchParams.get("sort") || "";
       if (sort === "price_asc" || sort === "price-asc" || sort === "price:asc") {
-        filtered.sort((a, b) => Number(a.price) - Number(b.price));
+        filtered.sort((a, b) => Number(a.price ?? a.basePrice ?? 0) - Number(b.price ?? b.basePrice ?? 0));
       } else if (sort === "price_desc" || sort === "price-desc" || sort === "price:desc") {
-        filtered.sort((a, b) => Number(b.price) - Number(a.price));
+        filtered.sort((a, b) => Number(b.price ?? b.basePrice ?? 0) - Number(a.price ?? a.basePrice ?? 0));
       }
 
       const total = filtered.length;
@@ -547,7 +547,7 @@ export class NetworkMockHelper {
           return;
         }
 
-        if (email.includes("existing") || email.includes("duplicate") || email === "arjun.patel@example.com") {
+        if (email.includes("existing") || email.includes("duplicate") || email === "arjun.patel@example.com" || email === envConfig.users.customer.email.toLowerCase()) {
           await this.jsonResponse(route, { success: false, message: "Email already registered" }, 409, latency);
           return;
         }

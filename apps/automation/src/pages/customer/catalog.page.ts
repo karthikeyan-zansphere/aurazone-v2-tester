@@ -44,10 +44,10 @@ export class CatalogPage extends BasePage {
     this.viewModeListBtn = page.locator("button[title='List View']");
     this.filtersToggleBtn = page.locator("button:has-text('Filters')");
 
-    this.emptyState = page.locator("text='No products found', [data-testid='empty-products'], text='No matching products'");
+    this.emptyState = page.locator("[data-testid='empty-products']").or(page.getByText(/No products found|No matching products/i)).first();
     this.loadingSkeleton = page.locator(".animate-pulse, [data-testid='products-skeleton']");
-    this.errorMessage = page.locator("[role='alert'], .alert-error, text='Failed to load'");
-    this.outOfStockBadges = page.locator("text='Out of stock', [data-testid='out-of-stock-badge']");
+    this.errorMessage = page.locator("[role='alert'], .alert-error").or(page.getByText(/Failed to load|error|unavailable/i)).first();
+    this.outOfStockBadges = page.locator("[data-testid='out-of-stock-badge'], [data-testid='out-of-stock']").or(page.getByText(/Out of stock|Sold out/i)).first();
 
     this.paginationNextBtn = page.locator("button:has-text('Next'), button[aria-label='Next page']");
     this.paginationPrevBtn = page.locator("button:has-text('Previous'), button[aria-label='Previous page']");

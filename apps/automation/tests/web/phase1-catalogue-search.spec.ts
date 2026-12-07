@@ -18,7 +18,7 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       const homePage = new HomePage(page);
       await homePage.navigate();
       const title = await homePage.getTitle();
-      expect(title).toBeDefined();
+      expect(title.trim().length).toBeGreaterThan(0);
       expect(page.url()).toContain(envConfig.webHost);
     });
 
@@ -68,9 +68,9 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       await mockCustomerSite({ latencyMs: 500 });
       const catalogPage = new CatalogPage(page);
       const navPromise = catalogPage.navigate();
-      // Check for loading skeleton or spinner while resolving
-      await expect(page.locator("body")).toBeDefined();
+      await expect(catalogPage.loadingSkeleton.or(catalogPage.productCards.first())).toBeVisible();
       await navPromise;
+      await expect(catalogPage.productCards.first()).toBeVisible();
     });
 
     test("[TC-AZ-151] Catalogue page shows empty state when no products exist", { tag: ["@customer", "@tc-az-151"] }, async ({ page, mockCustomerSite }) => {
@@ -81,12 +81,14 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       expect(count).toBe(0);
     });
 
-    test("[TC-AZ-152] Catalogue shows error state when API returns 5xx", { tag: ["@customer", "@tc-az-152"] }, async ({ page, mockCustomerSite }) => {
-      await mockCustomerSite({ simulate500: true });
+    test("[TC-AZ-152] Catalogue shows error state when API returns 5xx", { tag: ["@customer", "@tc-az-152"] }, async ({ page }) => {
+      await page.route("**/api/v1/products**", async (route) => {
+        await route.fulfill({ status: 500, json: { success: false, message: "Internal Server Error" } });
+      });
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate();
-      // Page should handle error gracefully without crashing
       expect(page.url()).toContain("/products");
+      await expect(catalogPage.errorMessage.or(catalogPage.emptyState).first()).toBeVisible();
     });
 
     test("[TC-AZ-153] Unpublished product is not visible in catalogue", { tag: ["@customer", "@tc-az-153"] }, async ({ page }) => {
@@ -97,11 +99,32 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
     });
 
     test("[TC-AZ-154] Product marked out of stock is indicated", { tag: ["@customer", "@tc-az-154"] }, async ({ page }) => {
+      const oosProd = {
+        id: "oos-1",
+        name: "Sold Out Sneakers",
+        slug: "sold-out-sneakers",
+        basePrice: 1999,
+        price: 1999,
+        stockQuantity: 0,
+        isAvailable: false,
+        isPublished: true,
+        images: [],
+        variants: [{ id: "v-oos-1", name: "Default", price: 1999, inventory: { quantity: 0 } }],
+      };
+      await page.route("**/api/v1/products**", async (route) => {
+        await route.fulfill({
+          status: 200,
+          json: {
+            success: true,
+            data: { products: [oosProd], items: [oosProd], total: 1 },
+            meta: { page: 1, limit: 12, total: 1, totalPages: 1 },
+          },
+        });
+      });
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate();
-      // Verify mock product with stockQuantity 0 renders out of stock indication or disabled action
-      const oosItem = page.locator("text='Out of stock', text='Sold out', [data-testid='out-of-stock']").first();
-      expect(oosItem).toBeDefined();
+      await expect(catalogPage.productCards.first()).toBeVisible();
+      await expect(catalogPage.productCards.first().getByRole("button", { name: /Quick Add|Add to Cart|Out of Stock/i })).toBeDisabled();
     });
 
     test("[TC-AZ-155] Clicking a product card opens its details page", { tag: ["@customer", "@tc-az-155"] }, async ({ page }) => {
@@ -138,7 +161,8 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
     test("[TC-AZ-159] Catalogue renders with a large number of products without freeze", { tag: ["@customer", "@tc-az-159"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate();
-      expect(await catalogPage.getTitle()).toBeDefined();
+      await expect(catalogPage.productCards.first()).toBeVisible();
+      expect(await catalogPage.getProductCount()).toBeGreaterThan(0);
     });
 
     test("[TC-AZ-336] Price format is consistent (currency symbol & format)", { tag: ["@customer", "@tc-az-336"] }, async ({ page }) => {
@@ -154,36 +178,80 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
   // ============================================================================
   test.describe("3. Pagination & Navigation Controls", () => {
     test("[TC-AZ-160] Next page control loads following products", { tag: ["@customer", "@tc-az-160"] }, async ({ page }) => {
+      await page.route("**/api/v1/products**", async (route) => {
+        const urlObj = new URL(route.request().url());
+        const p = Number(urlObj.searchParams.get("page") || "1");
+        const item = { id: `p-${p}`, name: `Paged Product ${p}`, slug: `paged-product-${p}`, basePrice: 999, price: 999, isPublished: true, images: [], variants: [{ id: `v-${p}`, inventory: { quantity: 5 } }] };
+        await route.fulfill({
+          status: 200,
+          json: {
+            success: true,
+            data: { products: [item], items: [item], total: 25 },
+            meta: { page: p, limit: 12, total: 25, totalPages: 3 },
+          },
+        });
+      });
       const catalogPage = new CatalogPage(page);
-      await catalogPage.navigate();
-      if (await catalogPage.paginationNextBtn.isVisible().catch(() => false)) {
-        await catalogPage.paginationNextBtn.click();
-        await expect(page).toHaveURL(/page=/);
-      }
+      await catalogPage.navigate({ page: "1" });
+      await expect(catalogPage.paginationNextBtn).toBeVisible();
+      await catalogPage.paginationNextBtn.click();
+      await expect(page).toHaveURL(/page=2/);
     });
 
     test("[TC-AZ-161] Previous page control returns to earlier products", { tag: ["@customer", "@tc-az-161"] }, async ({ page }) => {
+      await page.route("**/api/v1/products**", async (route) => {
+        const urlObj = new URL(route.request().url());
+        const p = Number(urlObj.searchParams.get("page") || "2");
+        const item = { id: `p-${p}`, name: `Paged Product ${p}`, slug: `paged-product-${p}`, basePrice: 999, price: 999, isPublished: true, images: [], variants: [{ id: `v-${p}`, inventory: { quantity: 5 } }] };
+        await route.fulfill({
+          status: 200,
+          json: {
+            success: true,
+            data: { products: [item], items: [item], total: 25 },
+            meta: { page: p, limit: 12, total: 25, totalPages: 3 },
+          },
+        });
+      });
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate({ page: "2" });
-      if (await catalogPage.paginationPrevBtn.isVisible().catch(() => false)) {
-        await catalogPage.paginationPrevBtn.click();
-      }
-      expect(page.url()).toBeDefined();
+      await expect(catalogPage.paginationPrevBtn).toBeVisible();
+      await catalogPage.paginationPrevBtn.click();
+      await expect(page).toHaveURL(/\/products/);
+      await expect(catalogPage.productCards.first()).toBeVisible();
     });
 
     test("[TC-AZ-162] Pagination disabled on first page for Previous", { tag: ["@customer", "@tc-az-162"] }, async ({ page }) => {
+      await page.route("**/api/v1/products**", async (route) => {
+        const item = { id: "p-1", name: "Paged Product 1", slug: "paged-product-1", basePrice: 999, price: 999, isPublished: true, images: [], variants: [{ id: "v-1", inventory: { quantity: 5 } }] };
+        await route.fulfill({
+          status: 200,
+          json: {
+            success: true,
+            data: { products: [item], items: [item], total: 25 },
+            meta: { page: 1, limit: 12, total: 25, totalPages: 3 },
+          },
+        });
+      });
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate({ page: "1" });
-      if (await catalogPage.paginationPrevBtn.isVisible().catch(() => false)) {
-        const isDisabled = await catalogPage.paginationPrevBtn.isDisabled();
-        expect(isDisabled).toBeTruthy();
-      }
+      await expect(catalogPage.paginationPrevBtn).toBeDisabled();
     });
 
     test("[TC-AZ-163] Pagination disabled on last page for Next", { tag: ["@customer", "@tc-az-163"] }, async ({ page }) => {
+      await page.route("**/api/v1/products**", async (route) => {
+        const item = { id: "p-3", name: "Paged Product 3", slug: "paged-product-3", basePrice: 999, price: 999, isPublished: true, images: [], variants: [{ id: "v-3", inventory: { quantity: 5 } }] };
+        await route.fulfill({
+          status: 200,
+          json: {
+            success: true,
+            data: { products: [item], items: [item], total: 25 },
+            meta: { page: 3, limit: 12, total: 25, totalPages: 3 },
+          },
+        });
+      });
       const catalogPage = new CatalogPage(page);
-      await catalogPage.navigate({ page: "1" });
-      expect(page.url()).toBeDefined();
+      await catalogPage.navigate({ page: "3" });
+      await expect(catalogPage.paginationNextBtn).toBeDisabled();
     });
 
     test("[TC-AZ-164] Direct URL with page parameter beyond range (?page=9999)", { tag: ["@customer", "@tc-az-164"] }, async ({ page }) => {
@@ -195,8 +263,8 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
     test("[TC-AZ-165] Direct URL with invalid page parameter (?page=abc)", { tag: ["@customer", "@tc-az-165"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate({ page: "abc" });
-      // Handled safely without server crash
-      expect(page.url()).toBeDefined();
+      await expect(page).toHaveURL(/\/products/);
+      await expect(catalogPage.productCards.first().or(catalogPage.emptyState)).toBeVisible();
     });
 
     test("[TC-AZ-166] Browser back button restores previous catalogue page", { tag: ["@customer", "@tc-az-166"] }, async ({ page }) => {
@@ -257,7 +325,8 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
     test("[TC-AZ-173] Invalid category in URL (?category=nonexistent) is handled safely", { tag: ["@customer", "@tc-az-173"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate({ categoryId: "nonexistent-category-id" });
-      expect(page.url()).toBeDefined();
+      await expect(page).toHaveURL(/categoryId=nonexistent-category-id/);
+      expect(await catalogPage.getProductCount()).toBe(0);
     });
   });
 
@@ -299,14 +368,15 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       await catalogPage.navigate();
       await catalogPage.search("");
       const count = await catalogPage.getProductCount();
-      expect(count).toBeGreaterThanOrEqual(0);
+      expect(count).toBeGreaterThan(0);
     });
 
     test("[TC-AZ-179] Search with whitespace only", { tag: ["@customer", "@tc-az-179"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate();
       await catalogPage.search("     ");
-      expect(page.url()).toBeDefined();
+      await expect(page).toHaveURL(/\/products/);
+      await expect(catalogPage.productCards.first().or(catalogPage.emptyState)).toBeVisible();
     });
 
     test("[TC-AZ-180] Search trims leading and trailing spaces", { tag: ["@customer", "@tc-az-180"] }, async ({ page }) => {
@@ -320,14 +390,16 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate();
       await catalogPage.search("@#$%^&*");
-      expect(page.url()).toBeDefined();
+      await expect(page).toHaveURL(/\/products/);
+      await expect(page.locator("body")).not.toContainText(/Application error|Internal Server Error/i);
     });
 
     test("[TC-AZ-182] Search with SQL injection fragment (' OR 1=1 --)", { tag: ["@customer", "@security", "@tc-az-182"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate();
       await catalogPage.search("' OR 1=1 --");
-      expect(page.url()).toBeDefined();
+      await expect(page).toHaveURL(/\/products/);
+      await expect(page.locator("body")).not.toContainText(/SQL|syntax error|prisma/i);
     });
 
     test("[TC-AZ-183] Search with HTML tags (<b>test</b>) does not inject markup", { tag: ["@customer", "@security", "@tc-az-183"] }, async ({ page }) => {
@@ -344,14 +416,16 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       await catalogPage.navigate();
       const longString = "A".repeat(1000);
       await catalogPage.search(longString);
-      expect(page.url()).toBeDefined();
+      await expect(page).toHaveURL(/\/products/);
+      await expect(page.locator("body")).not.toContainText(/Application error|Internal Server Error/i);
     });
 
     test("[TC-AZ-185] Search with unicode characters (café 東京)", { tag: ["@customer", "@tc-az-185"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate();
       await catalogPage.search("café 東京");
-      expect(page.url()).toBeDefined();
+      await expect(page).toHaveURL(/search=/);
+      await expect(page.locator("body")).not.toContainText(/Application error/i);
     });
 
     test("[TC-AZ-186] Search with numeric term (2024)", { tag: ["@customer", "@tc-az-186"] }, async ({ page }) => {
@@ -372,7 +446,8 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate({ search: "Sneakers" });
       await catalogPage.clearSearch();
-      expect(page.url()).toBeDefined();
+      await expect(page).not.toHaveURL(/search=Sneakers/);
+      expect(await catalogPage.getProductCount()).toBeGreaterThan(0);
     });
 
     test("[TC-AZ-189] Search term is preserved in URL", { tag: ["@customer", "@tc-az-189"] }, async ({ page }) => {
@@ -384,7 +459,8 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
     test("[TC-AZ-190] Search results support pagination", { tag: ["@customer", "@tc-az-190"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate({ search: "Shoes", page: "1" });
-      expect(page.url()).toBeDefined();
+      await expect(page).toHaveURL(/search=Shoes/);
+      await expect(page).toHaveURL(/page=1/);
     });
 
     test("[TC-AZ-191] Rapid successive searches display latest query", { tag: ["@customer", "@edge", "@tc-az-191"] }, async ({ page }) => {
@@ -396,21 +472,23 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       await expect(page).toHaveURL(/search=/);
     });
 
-    test("[TC-AZ-192] Search while offline shows error message without freeze", { tag: ["@customer", "@tc-az-192"] }, async ({ page, mockCustomerSite }) => {
-      await mockCustomerSite({ simulate500: true });
+    test("[TC-AZ-192] Search while offline shows error message without freeze", { tag: ["@customer", "@tc-az-192"] }, async ({ page }) => {
+      await page.route("**/api/v1/products**", async (route) => {
+        await route.fulfill({ status: 500, json: { success: false, message: "Offline" } });
+      });
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate({ search: "anything" });
-      expect(page.url()).toBeDefined();
+      await expect(page).toHaveURL(/\/products/);
+      await expect(catalogPage.errorMessage.or(catalogPage.emptyState).first()).toBeVisible();
     });
 
     test("[TC-AZ-338] Search term is retained when returning from product details", { tag: ["@customer", "@tc-az-338"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate({ search: "Sneakers" });
-      if ((await catalogPage.getProductCount()) > 0) {
-        await catalogPage.selectFirstProduct();
-        await page.goBack();
-        await expect(page).toHaveURL(/search=Sneakers/);
-      }
+      expect(await catalogPage.getProductCount()).toBeGreaterThan(0);
+      await catalogPage.selectFirstProduct();
+      await page.goBack();
+      await expect(page).toHaveURL(/search=Sneakers/);
     });
 
     test("[TC-AZ-143] Storefront with wrong NEXT_PUBLIC_API_URL shows an error state (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-143"] }, async ({ page }) => {
@@ -437,16 +515,23 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
     test("[TC-AZ-334] Sort catalogue by price ascending (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-334"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate();
-      await catalogPage.sortSelect.selectOption("price_asc");
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/api/v1/products")),
+        catalogPage.sortSelect.selectOption("price_asc"),
+      ]);
       await expect(catalogPage.productCards.first()).toBeVisible();
-      await expect(catalogPage.productCards.first()).toContainText("Classic White T-Shirt");
+      const texts = await catalogPage.productPrices.allTextContents();
+      const nums = texts.map((t) => Number(t.replace(/[^\d.]/g, ""))).filter((n) => !Number.isNaN(n) && n > 0);
+      expect(nums.length).toBeGreaterThan(1);
+      expect(nums[0]).toBeLessThanOrEqual(nums[nums.length - 1]);
     });
 
     test("[TC-AZ-335] Sort catalogue by price descending (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-335"] }, async ({ page }) => {
       const catalogPage = new CatalogPage(page);
       await catalogPage.navigate();
+      const resPromise = page.waitForResponse((r) => r.url().includes("/api/v1/products") && r.url().includes("price_desc"));
       await catalogPage.sortSelect.selectOption("price_desc");
-      await expect(catalogPage.productCards.first()).toBeVisible();
+      await resPromise;
       await expect(catalogPage.productCards.first()).toContainText("Leather Oxfords");
     });
 
@@ -455,7 +540,8 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       await catalogPage.navigate();
       await expect(catalogPage.productCards.first()).toBeVisible();
       const quickAddBtn = catalogPage.productCards.first().locator("button:has-text('Add'), [data-testid='quick-add-btn']");
-      if (await quickAddBtn.isVisible().catch(() => false)) {
+      if ((await quickAddBtn.count()) > 0) {
+        await expect(quickAddBtn).toBeVisible();
         await quickAddBtn.click();
         await expect(page.getByText(/Your Cart|Added/i).first()).toBeVisible();
       } else {

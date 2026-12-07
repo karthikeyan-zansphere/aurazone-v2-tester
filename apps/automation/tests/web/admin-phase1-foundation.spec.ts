@@ -43,10 +43,13 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
         }
       });
 
-      await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "load" });
       // Form submit triggers API request to base URL
       const loginPage = new AdminLoginPage(page);
-      await loginPage.login("manager@aurazone.com", "Admin@123");
+      await Promise.all([
+        page.waitForRequest((r) => r.url().includes("/api/v1/")),
+        loginPage.login("manager@aurazone.com", "Admin@123"),
+      ]);
 
       expect(apiRequests.some((u) => u.includes("/api/v1/"))).toBeTruthy();
     });
@@ -249,8 +252,8 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
         await route.abort("failed");
       });
       await page.goto(`${envConfig.adminWebUrl}/orders`, { waitUntil: "domcontentloaded" });
-      await expect(page.locator("body")).toBeVisible();
       await expect(page.locator("[data-testid='order-row']")).toHaveCount(0);
+      await expect(page.locator("[role='alert'], .alert-error").or(page.getByText(/error|failed|unavailable|unable/i)).first()).toBeVisible();
     });
 
     test("[TC-AZ-361] Admin unknown URL shows not-found page", { tag: ["@admin", "@tc-az-361"] }, async ({ page, mockAdminPanel }) => {

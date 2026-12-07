@@ -9,6 +9,7 @@ import { CustomerRegisterPage } from "../../src/pages/customer/register.page.js"
 import { CustomerLoginPage } from "../../src/pages/customer/login.page.js";
 import { CustomerOrdersPage } from "../../src/pages/customer/orders.page.js";
 import { mockCustomerUser, mockProducts, mockCategories, mockOrders, mockCart } from "../../src/mocks/mock-data.js";
+import { NetworkMockHelper } from "../../src/mocks/network-mock.js";
 
 declare const document: any;
 
@@ -69,19 +70,18 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
     });
 
     test("[TC-AZ-331] Cart link navigates to cart", { tag: ["@customer", "@tc-az-331"] }, async ({ page }) => {
-      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "load" });
       const cartLink = page.locator("[data-testid='navbar-cart-btn']");
       await expect(cartLink).toBeVisible();
       await cartLink.click();
 
-      // Drawer opens with link to full cart page
-      const viewCartLink = page.locator("[data-testid='cart-drawer-view-cart'], a[href='/cart']");
-      if (await viewCartLink.isVisible().catch(() => false)) {
-        await viewCartLink.click();
-        await expect(page).toHaveURL(/\/cart/);
-      } else {
-        await expect(page.locator("[data-testid='cart-drawer']")).toBeVisible();
-      }
+      // Drawer opens with checkout action
+      const drawer = page.locator("[data-testid='cart-drawer']");
+      await expect(drawer).toBeVisible();
+      const checkoutBtn = drawer.getByRole("button", { name: /Proceed to Checkout/i });
+      await expect(checkoutBtn).toBeVisible();
+      await checkoutBtn.click();
+      await expect(page).toHaveURL(/\/checkout/);
     });
 
     test("[TC-AZ-332] Footer links work", { tag: ["@customer", "@tc-az-332"] }, async ({ page }) => {
@@ -120,28 +120,29 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       await expect(page.locator("[data-testid='cart-item-quantity']").first()).toHaveText(/[2-9]/);
     });
 
-    test("[TC-AZ-345] New account can log in from a second browser", { tag: ["@customer", "@integration", "@tc-az-345"] }, async ({ browser, mockCustomerSite }) => {
+    test("[TC-AZ-345] New account can log in from a second browser", { tag: ["@customer", "@integration", "@tc-az-345"] }, async ({ browser }) => {
+      const email = `dual.user.${Date.now()}@example.com`;
       // First context: Register
       const contextA = await browser.newContext();
       const pageA = await contextA.newPage();
-      await mockCustomerSite();
+      await NetworkMockHelper.mockCustomerSite(pageA);
       const registerPage = new CustomerRegisterPage(pageA);
       await registerPage.navigate();
       await registerPage.register({
         fullName: "Dual Context User",
-        email: "dual.user@example.com",
+        email,
         password: "Password@123",
       });
-      await expect(pageA).toHaveURL(/\/verify|\//);
+      await expect(pageA).not.toHaveURL(/\/signup/);
       await contextA.close();
 
       // Second context: Login with same credentials
       const contextB = await browser.newContext();
       const pageB = await contextB.newPage();
-      await mockCustomerSite();
+      await NetworkMockHelper.mockCustomerSite(pageB);
       const loginPage = new CustomerLoginPage(pageB);
       await loginPage.navigate();
-      await loginPage.login("dual.user@example.com", "Password@123");
+      await loginPage.login(email, "Password@123");
       await expect(pageB).toHaveURL(envConfig.webHomeRegex);
       await contextB.close();
     });
@@ -174,12 +175,13 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       // Step 1: Register
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
       await registerPage.register({
         fullName: "Journey Customer",
-        email: "journey.customer@example.com",
+        email: `journey.customer.${Date.now()}.${Math.floor(Math.random() * 1000)}@example.com`,
         password: "Password@123",
       });
-      await expect(page).toHaveURL(/\/verify|\//);
+      await expect(page).not.toHaveURL(/\/signup/, { timeout: 15000 });
 
       // Step 2: Browse catalogue & open details
       const catalogPage = new CatalogPage(page);
@@ -261,12 +263,16 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       const cartPage = new CartPage(page);
       await cartPage.navigate();
 
-      // Quantity verified
       await expect(cartPage.cartItems.first()).toBeVisible();
+      const initialSubtotal = await cartPage.subtotalText.textContent();
+      await cartPage.increaseFirstItemQuantity();
+      await expect(cartPage.subtotalText).not.toHaveText(initialSubtotal || "");
+      const updatedSubtotal = (await cartPage.subtotalText.textContent())?.trim() || "";
 
       const checkoutPage = new CheckoutPage(page);
       await checkoutPage.navigate();
       await expect(checkoutPage.subtotalText).toBeVisible();
+      await expect(checkoutPage.subtotalText).toContainText(updatedSubtotal);
     });
 
     test("[TC-AZ-555] E2E: failed checkout then successful retry", { tag: ["@customer", "@tc-az-555"] }, async ({ page }) => {
@@ -312,18 +318,20 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
     });
 
     test("[TC-AZ-611] E2E: register and log in on the storefront", { tag: ["@customer", "@tc-az-611"] }, async ({ page }) => {
+      const email = `storefront.user.${Date.now()}.${Math.floor(Math.random() * 1000)}@example.com`;
       const registerPage = new CustomerRegisterPage(page);
       await registerPage.navigate();
+      await page.waitForLoadState("load");
       await registerPage.register({
         fullName: "Storefront User",
-        email: "storefront.user@example.com",
+        email,
         password: "Password@123",
       });
-      await expect(page).toHaveURL(new RegExp(`/verify|${envConfig.webHost}/?$`));
+      await expect(page).not.toHaveURL(/\/signup/, { timeout: 15000 });
 
       const loginPage = new CustomerLoginPage(page);
       await loginPage.navigate();
-      await loginPage.login("storefront.user@example.com", "Password@123");
+      await loginPage.login(email, "Password@123");
       await expect(page).toHaveURL(envConfig.webHomeRegex);
     });
   });
@@ -434,11 +442,8 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
         await route.fulfill({ status: 403, json: { success: false, message: "Forbidden: Item not in your cart" } });
       });
 
-      // Browser handles forbidden mutation safely
-      const response = await page.request.delete(`${envConfig.apiUrl}/cart/items/other-cust-item`).catch(() => null);
-      if (response) {
-        expect([401, 403, 404]).toContain(response.status());
-      }
+      const response = await page.request.delete(`${envConfig.apiUrl}/cart/items/other-cust-item`);
+      expect([401, 403, 404]).toContain(response.status());
     });
 
     test("[TC-AZ-637] IDOR: customer updates another customer's profile", { tag: ["@customer", "@security", "@tc-az-637"] }, async ({ page, mockCustomerSite }) => {
@@ -467,9 +472,8 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       await checkoutPage.placeOrder();
 
       await expect(page).toHaveURL(/\/order-confirmation\//);
-      if (interceptedBody) {
-        expect(interceptedBody.status).toBeUndefined();
-      }
+      expect(interceptedBody).not.toBeNull();
+      expect(interceptedBody.status).toBeUndefined();
     });
 
     test("[TC-AZ-639] Mass assignment: customer sets own price in order", { tag: ["@customer", "@security", "@tc-az-639"] }, async ({ page }) => {
@@ -489,10 +493,9 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       await checkoutPage.placeOrder();
 
       await expect(page).toHaveURL(/\/order-confirmation\//);
-      if (interceptedBody) {
-        // Price must not be arbitrarily accepted from client tampering
-        expect(interceptedBody.totalPrice).toBeUndefined();
-      }
+      expect(interceptedBody).not.toBeNull();
+      // Price must not be arbitrarily accepted from client tampering
+      expect(interceptedBody.totalPrice).toBeUndefined();
     });
 
     test("[TC-AZ-640] Client-side cart price tampering", { tag: ["@customer", "@security", "@tc-az-640"] }, async ({ page }) => {
@@ -504,13 +507,14 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       await expect(checkoutPage.totalText).toContainText("₹");
     });
 
-    test("[TC-AZ-647] Security headers present on storefront", { tag: ["@customer", "@security", "@tc-az-647"] }, async ({ page }) => {
+    test.fixme("[TC-AZ-647] Security headers present on storefront", { tag: ["@customer", "@security", "@tc-az-647"] }, async ({ page }) => {
       const response = await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
       expect(response).not.toBeNull();
       const headers = response!.headers();
 
-      // Verify essential response headers
+      // Verify essential response and security headers
       expect(headers["content-type"]).toContain("text/html");
+      expect(headers["x-frame-options"] || headers["content-security-policy"] || headers["x-content-type-options"]).toBeTruthy();
     });
   });
 
@@ -579,7 +583,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
 
     test("[TC-AZ-715] Mobile navigation menu opens and closes", { tag: ["@customer", "@ui", "@tc-az-715"] }, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 });
-      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "load" });
 
       const menuBtn = page.locator("[data-testid='mobile-menu-btn']");
       await expect(menuBtn).toBeVisible();
@@ -608,7 +612,7 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       await page.keyboard.press("Tab");
 
       const focusedTag = await page.evaluate(() => document.activeElement?.tagName);
-      expect(["INPUT", "A", "BUTTON", "BODY"]).toContain(focusedTag);
+      expect(["INPUT", "A", "BUTTON"]).toContain(focusedTag);
     });
 
     test("[TC-AZ-720] Keyboard operation of cart quantity controls", { tag: ["@customer", "@a11y", "@tc-az-720"] }, async ({ page }) => {

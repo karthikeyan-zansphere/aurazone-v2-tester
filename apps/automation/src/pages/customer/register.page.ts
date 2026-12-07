@@ -19,8 +19,8 @@ export class CustomerRegisterPage extends BasePage {
 
   public override async navigate(): Promise<void> {
     await super.navigate();
-    await this.emailInput.waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
-    await this.page.waitForTimeout(300);
+    await this.page.waitForLoadState("load");
+    await this.emailInput.waitFor({ state: "visible", timeout: 8000 });
   }
 
   public async register(data: { fullName?: string; email?: string; password?: string }): Promise<void> {
