@@ -934,4 +934,97 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
       await expect(usersPage.userRows.filter({ hasText: /STORE_MANAGER|Store Manager/i }).first()).toBeVisible();
     });
   });
+
+  // ============================================================================
+  //  4. CUSTOMERS DIRECTORY, NOTIFICATIONS & ADMIN SETTINGS/SESSIONS (12 Tests)
+  // ============================================================================
+  test.describe("4. Customers Directory, Notifications & Settings", () => {
+    test("[TC-AZ-885] Admin searches and paginates customers directory on /customers", { tag: ["@admin", "@smoke", "@tc-az-885"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/customers`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Customers')")).toBeVisible();
+    });
+
+    test("[TC-AZ-886] Admin views customer profile details and order history", { tag: ["@admin", "@tc-az-886"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/customers`, { waitUntil: "load" });
+      const res: any = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/customers/cust-mock-1")).json());
+      expect(res.success).toBe(true);
+      expect(Array.isArray(res.data?.orders)).toBe(true);
+    });
+
+    test("[TC-AZ-888] Admin reactivates a suspended customer account", { tag: ["@admin", "@tc-az-888"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/customers`, { waitUntil: "load" });
+      const res: any = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/customers/cust-mock-1", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isActive: true }),
+        });
+        return { status: r.status, data: await r.json() };
+      });
+      expect(res.status).toBe(200);
+      expect(res.data?.data?.isActive).toBe(true);
+    });
+
+    test("[TC-AZ-931] Export Customers CSV downloads valid file with customer directory columns", { tag: ["@admin", "@tc-az-931"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/customers`, { waitUntil: "load" });
+      const res = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/export/customers");
+        return { status: r.status, ct: r.headers.get("content-type"), text: await r.text() };
+      });
+      expect(res.status).toBe(200);
+      expect(res.ct).toContain("text/csv");
+      expect(res.text).toContain("fullName,email");
+    });
+
+    test("[TC-AZ-889] Admin notifications dropdown and /notifications page display staff alerts", { tag: ["@admin", "@tc-az-889"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/notifications`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Notifications')")).toBeVisible();
+    });
+
+    test("[TC-AZ-890] Admin marks single notification and all notifications as read", { tag: ["@admin", "@tc-az-890"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/notifications`, { waitUntil: "load" });
+      const res = await page.evaluate(async () => {
+        const s1 = (await fetch("http://localhost:4000/api/v1/admin/notifications/notif-mock-1/read", { method: "PATCH" })).status;
+        const s2 = (await fetch("http://localhost:4000/api/v1/admin/notifications/read-all", { method: "PATCH" })).status;
+        return [s1, s2];
+      });
+      expect(res).toEqual([200, 200]);
+    });
+
+    test("[TC-AZ-892] Admin updates profile on /settings and rejects empty fullName", { tag: ["@admin", "@tc-az-892"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/settings`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Settings')")).toBeVisible();
+      const res = await page.evaluate(async () => {
+        const bad = (await fetch("http://localhost:4000/api/v1/admin/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName: "   " }) })).status;
+        const good = (await fetch("http://localhost:4000/api/v1/admin/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName: "Updated Super Admin" }) })).status;
+        return [bad, good];
+      });
+      expect(res).toEqual([400, 200]);
+    });
+
+    test("[TC-AZ-893] Admin changes password on /settings with confirmPassword validation", { tag: ["@admin", "@tc-az-893"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/settings`, { waitUntil: "load" });
+      const res = await page.evaluate(async () => {
+        const mismatch = (await fetch("http://localhost:4000/api/v1/admin/profile/password", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ currentPassword: "Admin@123", newPassword: "NewPass@123", confirmPassword: "Diff@123" }) })).status;
+        const ok = (await fetch("http://localhost:4000/api/v1/admin/profile/password", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ currentPassword: "Admin@123", newPassword: "NewPass@123", confirmPassword: "NewPass@123" }) })).status;
+        return [mismatch, ok];
+      });
+      expect(res).toEqual([400, 200]);
+    });
+
+    test("[TC-AZ-894] Admin updates notification preferences on /settings", { tag: ["@admin", "@tc-az-894"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+      await page.goto(`${envConfig.adminWebUrl}/settings`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/notification-preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderAlerts: false }) })).status);
+      expect(status).toBe(200);
+    });
+  });
 });

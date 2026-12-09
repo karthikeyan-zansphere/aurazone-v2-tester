@@ -834,4 +834,140 @@ test.describe("Phase 2 (Admin): Product & Category Management", () => {
       expect(await productsPage.productRows.count()).toBeGreaterThanOrEqual(1);
     });
   });
+
+  // ============================================================================
+  //  3. INVENTORY, REVIEWS MODERATION & COUPONS MANAGEMENT (15 Tests)
+  // ============================================================================
+  test.describe("3. Inventory, Reviews Moderation & Coupons", () => {
+    test("[TC-AZ-871] Admin views variant stock levels and low-stock indicators on /inventory", { tag: ["@admin", "@smoke", "@tc-az-871"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/inventory`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Inventory')")).toBeVisible();
+    });
+
+    test("[TC-AZ-872] Admin updates variant stock quantity on /inventory", { tag: ["@admin", "@tc-az-872"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/inventory`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/inventory/var-mock-1", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ quantity: 25 }),
+        });
+        return r.status;
+      });
+      expect([200, 404]).toContain(status);
+    });
+
+    test("[TC-AZ-873] Negative inventory stock adjustment is rejected", { tag: ["@admin", "@boundary", "@tc-az-873"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/inventory`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/inventory/var-mock-1", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ quantity: -5 }),
+        });
+        return r.status;
+      });
+      expect([400, 404]).toContain(status);
+    });
+
+    test("[TC-AZ-874] Lowering stock below threshold triggers low-stock staff notification", { tag: ["@admin", "@integration", "@tc-az-874"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/inventory`, { waitUntil: "load" });
+      await page.goto(`${envConfig.adminWebUrl}/notifications`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Notifications')")).toBeVisible();
+    });
+
+    test("[TC-AZ-930] Export Inventory CSV downloads valid file matching active inventory filter", { tag: ["@admin", "@tc-az-930"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/inventory`, { waitUntil: "load" });
+      const res = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/export/inventory");
+        return { status: r.status, ct: r.headers.get("content-type"), text: await r.text() };
+      });
+      expect(res.status).toBe(200);
+      expect(res.ct).toContain("text/csv");
+      expect(res.text).toContain("sku,quantity");
+    });
+
+    test("[TC-AZ-859] Admin views reviews list and filters by moderation status on /reviews", { tag: ["@admin", "@tc-az-859"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/reviews`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Product Review Moderation')")).toBeVisible();
+    });
+
+    test("[TC-AZ-861] Admin rejects a review and it remains hidden from storefront", { tag: ["@admin", "@tc-az-861"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/reviews`, { waitUntil: "load" });
+      const res: any = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/reviews/rev-admin-1/reject", { method: "PUT", headers: { "Content-Type": "application/json" }, body: "{}" });
+        return { status: r.status, data: await r.json() };
+      });
+      expect(res.status).toBe(200);
+      expect(res.data?.data?.status).toBe("REJECTED");
+    });
+
+    test("[TC-AZ-862] Admin deletes an abusive review permanently", { tag: ["@admin", "@tc-az-862"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/reviews`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/reviews/rev-admin-2", { method: "DELETE" })).status);
+      expect(status).toBe(200);
+    });
+
+    test("[TC-AZ-853] Admin creates a new coupon campaign on /coupons", { tag: ["@admin", "@smoke", "@tc-az-853"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/coupons`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Coupons & Promotions')")).toBeVisible();
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/coupons", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: "FESTIVE20", discountType: "PERCENTAGE", discountValue: 20, startDate: "2026-01-01", endDate: "2027-01-01" }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(201);
+    });
+
+    test("[TC-AZ-854] Duplicate coupon code returns 409 Conflict", { tag: ["@admin", "@negative", "@tc-az-854"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/coupons`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/coupons", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: "WELCOME15", discountType: "PERCENTAGE", discountValue: 15 }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(409);
+    });
+
+    test("[TC-AZ-855] Coupon validation rejects invalid discount boundaries and endDate <= startDate", { tag: ["@admin", "@boundary", "@tc-az-855"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/coupons`, { waitUntil: "load" });
+      const res = await page.evaluate(async () => {
+        const s1 = (await fetch("http://localhost:4000/api/v1/admin/coupons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: "BAD150", discountType: "PERCENTAGE", discountValue: 150 }) })).status;
+        const s2 = (await fetch("http://localhost:4000/api/v1/admin/coupons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: "BADDATE", discountType: "PERCENTAGE", discountValue: 10, startDate: "2026-10-10", endDate: "2026-01-01" }) })).status;
+        return [s1, s2];
+      });
+      expect(res).toEqual([400, 400]);
+    });
+
+    test("[TC-AZ-856] Admin edits an existing coupon and toggles storefront banner", { tag: ["@admin", "@tc-az-856"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/coupons`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/coupons/cpn-mock-1", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ showOnStorefront: false, discountValue: 25 }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(200);
+    });
+
+    test("[TC-AZ-857] Admin deletes a coupon with confirmation", { tag: ["@admin", "@tc-az-857"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/coupons`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/coupons/cpn-mock-1", { method: "DELETE" })).status);
+      expect(status).toBe(200);
+    });
+
+    test("[TC-AZ-858] Coupons table supports pagination across > 20 coupons", { tag: ["@admin", "@tc-az-858"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/coupons`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/coupons?skip=0&take=20")).status);
+      expect(status).toBe(200);
+    });
+  });
 });

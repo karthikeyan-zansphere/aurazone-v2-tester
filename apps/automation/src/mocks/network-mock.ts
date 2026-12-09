@@ -221,7 +221,8 @@ export class NetworkMockHelper {
 
     // Simulate 500 server error scenario (e.g. TC-AZ-152, TC-AZ-204)
     if (options.simulate500) {
-      await page.route("**/api/v1/**", async (route) => {
+      let customerAuthenticated = options.authenticated === true;
+    await page.route("**/api/v1/**", async (route) => {
         await this.jsonResponse(route, { success: false, message: "Internal Server Error" }, 500);
       });
       return;
@@ -242,6 +243,7 @@ export class NetworkMockHelper {
     });
 
     // Default fallback catch-all for unknown /api/v1 routes (e.g. TC-AZ-003)
+    let customerAuthenticated = options.authenticated === true;
     await page.route("**/api/v1/**", async (route) => {
       await this.jsonResponse(route, { success: false, message: "Route not found" }, 404, latency);
     });
@@ -266,6 +268,18 @@ export class NetworkMockHelper {
     });
 
     await page.route("**/api/v1/stores**", async (route) => {
+      const url = route.request().url();
+      const afterStores = url.split("/api/v1/stores")[1]?.split("?")[0] || "";
+      if (afterStores && afterStores !== "/") {
+        const slugOrId = afterStores.replace(/^\//, "");
+        const found = mockStores.find((s: any) => s.slug === slugOrId || s.id === slugOrId);
+        if (found) {
+          await this.jsonResponse(route, { success: true, data: found }, 200, latency);
+          return;
+        }
+        await this.jsonResponse(route, { success: false, message: "Store not found" }, 404, latency);
+        return;
+      }
       await this.jsonResponse(route, { success: true, data: mockStores }, 200, latency);
     });
 
@@ -360,10 +374,6 @@ export class NetworkMockHelper {
 
     // 3. Product Sub-resources & Single Product Details
     await page.route("**/api/v1/products/*/related**", async (route) => {
-      await this.jsonResponse(route, { success: true, data: [] }, 200, latency);
-    });
-
-    await page.route("**/api/v1/products/*/reviews**", async (route) => {
       await this.jsonResponse(route, { success: true, data: [] }, 200, latency);
     });
 
@@ -466,6 +476,63 @@ export class NetworkMockHelper {
 
     // 3. Customer Authentication & Profile
     let currentUser = options.authenticated ? { ...mockCustomerUser } : null;
+
+    const mockReviews: any[] = [
+      {
+        id: "rev-mock-1",
+        rating: 5,
+        body: "Excellent build quality and fast delivery!",
+        comment: "Excellent build quality and fast delivery!",
+        status: "APPROVED",
+        createdAt: "2026-10-01T10:00:00.000Z",
+        user: { id: mockCustomerUser.id, fullName: mockCustomerUser.fullName },
+      },
+      {
+        id: "rev-mock-2",
+        rating: 2,
+        comment: "Pending internal review comment should remain hidden",
+        status: "PENDING",
+        createdAt: "2026-10-02T10:00:00.000Z",
+        user: { id: "cust-other-1", fullName: "Hidden Reviewer" },
+      },
+    ];
+
+    await page.route("**/api/v1/products/*/reviews**", async (route) => {
+      const method = route.request().method();
+      if (method === "POST") {
+        const auth = route.request().headers()["authorization"] || "";
+        if (!auth && !customerAuthenticated) {
+          await this.jsonResponse(route, { success: false, message: "Authentication required" }, 401, latency);
+          return;
+        }
+        const body = route.request().postDataJSON() || {};
+        const rating = Number(body.rating);
+        if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+          await this.jsonResponse(route, { success: false, message: "Rating must be between 1 and 5" }, 400, latency);
+          return;
+        }
+        const rawComment = String(body.body || body.comment || "");
+        const sanitized = rawComment.replace(/<[^>]*>/g, "");
+        const created = {
+          id: `rev-mock-${Date.now()}`,
+          rating,
+          body: sanitized,
+          comment: sanitized,
+          status: "PENDING",
+          createdAt: new Date().toISOString(),
+          user: { id: mockCustomerUser.id, fullName: mockCustomerUser.fullName },
+        };
+        mockReviews.push(created);
+        await this.jsonResponse(route, { success: true, data: created, message: "Review submitted for moderation" }, 201, latency);
+        return;
+      }
+      await this.jsonResponse(
+        route,
+        { success: true, data: mockReviews.filter((r) => r.status === "APPROVED") },
+        200,
+        latency
+      );
+    });
 
     await page.route("**/api/v1/auth/me**", async (route) => {
       if (currentUser) {
@@ -582,6 +649,45 @@ export class NetworkMockHelper {
       }
     });
 
+    await page.route("**/api/v1/auth/forgot-password**", async (route) => {
+      await this.jsonResponse(
+        route,
+        { success: true, message: "If an account exists with that email, a password reset link has been sent." },
+        200,
+        latency
+      );
+    });
+
+    await page.route("**/api/v1/auth/reset-password**", async (route) => {
+      const body = route.request().postDataJSON() || {};
+      const token = String(body.token || "");
+      const password = String(body.newPassword || body.password || "");
+      const confirm = body.confirmPassword;
+      if (!token || token.includes("invalid") || token.includes("expired")) {
+        await this.jsonResponse(route, { success: false, message: "Invalid or expired reset token" }, 400, latency);
+        return;
+      }
+      if (confirm !== undefined && confirm !== password) {
+        await this.jsonResponse(route, { success: false, message: "Passwords do not match" }, 400, latency);
+        return;
+      }
+      if (password.length < 6) {
+        await this.jsonResponse(route, { success: false, message: "Password must be at least 6 characters" }, 400, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: true, message: "Password has been reset successfully" }, 200, latency);
+    });
+
+    await page.route("**/api/v1/auth/verify-email**", async (route) => {
+      const body = route.request().postDataJSON() || {};
+      const token = String(body.token || "");
+      if (!token || token.includes("invalid")) {
+        await this.jsonResponse(route, { success: false, message: "Invalid or expired verification token" }, 400, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: true, message: "Email verified successfully" }, 200, latency);
+    });
+
     await page.route("**/api/v1/auth/logout**", async (route) => {
       currentUser = null;
       await this.jsonResponse(route, { success: true, message: "Logged out successfully" }, 200, latency);
@@ -624,7 +730,70 @@ export class NetworkMockHelper {
     });
 
     await page.route("**/api/v1/users/change-password**", async (route) => {
+      const body = route.request().postDataJSON() || {};
+      const currentPassword = String(body.currentPassword || "");
+      const newPassword = String(body.newPassword || "");
+      if (currentPassword.includes("Wrong") || !currentPassword) {
+        await this.jsonResponse(route, { success: false, message: "Current password is incorrect" }, 400, latency);
+        return;
+      }
+      if (newPassword.length < 6) {
+        await this.jsonResponse(route, { success: false, message: "New password must be at least 6 characters" }, 400, latency);
+        return;
+      }
       await this.jsonResponse(route, { success: true, message: "Password updated successfully" }, 200, latency);
+    });
+
+    await page.route("**/api/v1/users/account**", async (route) => {
+      if (route.request().method() === "DELETE") {
+        customerAuthenticated = false;
+        await this.jsonResponse(route, { success: true, message: "Account deleted successfully" }, 200, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: false, message: "Method Not Allowed" }, 405, latency);
+    });
+
+    const wishlistState: any[] = [];
+    await page.route("**/api/v1/wishlist**", async (route) => {
+      const auth = route.request().headers()["authorization"] || "";
+      if (!auth && !customerAuthenticated) {
+        await this.jsonResponse(route, { success: false, message: "Unauthorized" }, 401, latency);
+        return;
+      }
+      const method = route.request().method();
+      const url = route.request().url();
+      if (method === "GET") {
+        await this.jsonResponse(route, { success: true, data: wishlistState }, 200, latency);
+        return;
+      }
+      if (method === "POST") {
+        const body = route.request().postDataJSON() || {};
+        const productId = body.productId || mockProducts[0].id;
+        const existing = wishlistState.find((w) => w.productId === productId);
+        if (existing) {
+          await this.jsonResponse(route, { success: true, data: existing }, 200, latency);
+          return;
+        }
+        const product = mockProducts.find((p: any) => p.id === productId) || mockProducts[0];
+        const created = {
+          id: `wish-mock-${Date.now()}`,
+          productId: product.id,
+          variantId: body.variantId || product.variants[0]?.id || null,
+          addedAt: new Date().toISOString(),
+          product,
+        };
+        wishlistState.unshift(created);
+        await this.jsonResponse(route, { success: true, data: created }, 201, latency);
+        return;
+      }
+      if (method === "DELETE") {
+        const idPart = url.split("/wishlist/")[1]?.split("?")[0];
+        const idx = wishlistState.findIndex((w) => w.id === idPart || w.productId === idPart);
+        if (idx >= 0) wishlistState.splice(idx, 1);
+        await this.jsonResponse(route, { success: true, message: "Removed from wishlist" }, 200, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: true, data: wishlistState }, 200, latency);
     });
 
     // 4. Shopping Cart (Stateful In-Memory Mock)
@@ -747,8 +916,43 @@ export class NetworkMockHelper {
     });
 
     // 5. Checkout, Addresses & Orders
+    const addressState: any[] = JSON.parse(JSON.stringify(mockCustomerAddresses));
     await page.route("**/api/v1/users/addresses**", async (route) => {
-      await this.jsonResponse(route, { success: true, data: mockCustomerAddresses }, 200, latency);
+      const method = route.request().method();
+      const url = route.request().url();
+      if (method === "GET") {
+        await this.jsonResponse(route, { success: true, data: addressState }, 200, latency);
+        return;
+      }
+      if (method === "POST") {
+        const body = route.request().postDataJSON() || {};
+        if (!body.name || !body.addressLine1 || !body.city || !body.postalCode) {
+          await this.jsonResponse(route, { success: false, message: "Required address fields are missing" }, 400, latency);
+          return;
+        }
+        if (body.isDefault) addressState.forEach((a) => (a.isDefault = false));
+        const created = { id: `addr-mock-${Date.now()}`, ...body };
+        addressState.push(created);
+        await this.jsonResponse(route, { success: true, data: created }, 201, latency);
+        return;
+      }
+      if (method === "PUT" || method === "PATCH") {
+        const idPart = url.split("/addresses/")[1]?.split("?")[0];
+        const body = route.request().postDataJSON() || {};
+        if (body.isDefault) addressState.forEach((a) => (a.isDefault = false));
+        const target = addressState.find((a) => a.id === idPart);
+        if (target) Object.assign(target, body);
+        await this.jsonResponse(route, { success: true, data: target || body }, 200, latency);
+        return;
+      }
+      if (method === "DELETE") {
+        const idPart = url.split("/addresses/")[1]?.split("?")[0];
+        const idx = addressState.findIndex((a) => a.id === idPart);
+        if (idx >= 0) addressState.splice(idx, 1);
+        await this.jsonResponse(route, { success: true, message: "Address deleted" }, 200, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: true, data: addressState }, 200, latency);
     });
 
     await page.route("**/api/v1/orders**", async (route) => {
@@ -764,6 +968,59 @@ export class NetworkMockHelper {
             "Access-Control-Allow-Headers": "Content-Type, Authorization",
           },
         });
+        return;
+      }
+
+      // Coupon validation MUST run before generic POST order creation
+      if (url.includes("/orders/coupons/validate")) {
+        const body = route.request().postDataJSON() || {};
+        const code = String(body.code || "").trim().toUpperCase();
+        const subtotal = Number(body.subtotal || 0);
+        if (code === "SAVE20") {
+          const discount = Math.round(subtotal * 0.2);
+          await this.jsonResponse(
+            route,
+            {
+              success: true,
+              data: {
+                code: "SAVE20",
+                description: "20% Off",
+                discountType: "PERCENTAGE",
+                discountValue: 20,
+                discount,
+              },
+            },
+            200,
+            latency
+          );
+          return;
+        }
+        if (code === "EXPIRED10") {
+          await this.jsonResponse(route, { success: false, message: "This coupon code has expired." }, 400, latency);
+          return;
+        }
+        if (code === "MIN100") {
+          if (subtotal < 10000) {
+            await this.jsonResponse(route, { success: false, message: "Minimum order amount of ₹10,000 required for this coupon." }, 400, latency);
+            return;
+          }
+          await this.jsonResponse(
+            route,
+            { success: true, data: { code: "MIN100", discountType: "FIXED_AMOUNT", discountValue: 500, minOrderValue: 10000, discount: 500 } },
+            200,
+            latency
+          );
+          return;
+        }
+        if (code === "MAXEDOUT") {
+          await this.jsonResponse(route, { success: false, message: "Coupon usage limit has been reached." }, 400, latency);
+          return;
+        }
+        if (code === "STOREA10") {
+          await this.jsonResponse(route, { success: false, message: "Coupon is not applicable to items in your cart." }, 400, latency);
+          return;
+        }
+        await this.jsonResponse(route, { success: false, message: "Invalid coupon code" }, 404, latency);
         return;
       }
 
@@ -864,7 +1121,19 @@ export class NetworkMockHelper {
       // Order tracking details & lookup
       if (url.includes("/orders/track")) {
         if (url.includes("/lookup")) {
+          const u = new URL(url);
+          const orderNum = u.searchParams.get("orderNumber") || "";
+          const email = u.searchParams.get("email") || "";
+          if (orderNum.includes("INVALID") || email.includes("wrong")) {
+            await this.jsonResponse(route, { success: false, message: "Order not found. Please verify your order number and email address." }, 404, latency);
+            return;
+          }
           await this.jsonResponse(route, { success: true, data: { trackingToken: customerOrders[0].trackingToken } }, 200, latency);
+          return;
+        }
+        const tokenPart = url.split("/orders/track/")[1]?.split("?")[0] || "";
+        if (tokenPart.includes("invalid")) {
+          await this.jsonResponse(route, { success: false, message: "Tracking record not found" }, 404, latency);
           return;
         }
         await this.jsonResponse(route, { success: true, data: customerOrders[0] }, 200, latency);
@@ -1080,16 +1349,40 @@ export class NetworkMockHelper {
       }
     });
 
-    // 4. Admin Profile (strips/ignores any attempted role elevation field)
+    // 4. Admin Profile & Password (strips/ignores any attempted role elevation field)
     await page.route("**/api/v1/admin/profile**", async (route) => {
       const caller = await enforceAdminAuth(route);
       if (!caller) return;
+      const url = route.request().url();
       const method = route.request().method();
+      if (url.includes("/password")) {
+        const body = route.request().postDataJSON() || {};
+        if (!body.currentPassword || String(body.currentPassword).includes("Wrong")) {
+          await this.jsonResponse(route, { success: false, message: "Current password is incorrect" }, 400, latency);
+          return;
+        }
+        if (body.confirmPassword !== undefined && body.confirmPassword !== body.newPassword) {
+          await this.jsonResponse(route, { success: false, message: "Passwords do not match" }, 400, latency);
+          return;
+        }
+        if (String(body.newPassword || "").length < 6) {
+          await this.jsonResponse(route, { success: false, message: "Password must be at least 6 characters" }, 400, latency);
+          return;
+        }
+        await this.jsonResponse(route, { success: true, message: "Password updated successfully" }, 200, latency);
+        return;
+      }
       if (method === "PUT" || method === "PATCH") {
         const body = route.request().postDataJSON() || {};
-        if (body.fullName !== undefined) caller.fullName = String(body.fullName).trim();
+        if (body.fullName !== undefined) {
+          const trimmed = String(body.fullName).trim();
+          if (!trimmed) {
+            await this.jsonResponse(route, { success: false, message: "Full name cannot be empty" }, 400, latency);
+            return;
+          }
+          caller.fullName = trimmed;
+        }
         if (body.phone !== undefined) caller.phone = body.phone;
-        // Explicitly preserve caller.role and never honor body.role overrides
       }
       await this.jsonResponse(route, { success: true, data: caller }, 200, latency);
     });
@@ -1124,17 +1417,132 @@ export class NetworkMockHelper {
     });
 
     // 6. Admin Stores & Attribute Templates
+    const storesState: any[] = JSON.parse(JSON.stringify(mockStores)).map((s: any) => ({
+      ...s,
+      attributeTemplates: s.attributeTemplates || [{ id: `attr-${s.id}-1`, name: "Size", values: ["S", "M", "L"] }],
+    }));
+
     await page.route("**/api/v1/admin/attribute-templates**", async (route) => {
       await this.jsonResponse(route, { success: true, data: [] }, 200, latency);
     });
 
     await page.route("**/api/v1/admin/stores**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const method = route.request().method();
       const urlObj = new URL(route.request().url());
       const afterStores = urlObj.pathname.split("/admin/stores")[1] || "";
-      const storeIdMatch = afterStores.replace(/^\//, "").split("/")[0];
+      const parts = afterStores.replace(/^\//, "").split("/").filter(Boolean);
+      const storeIdMatch = parts[0] || "";
+      const subResource = parts[1] || "";
+
+      if (storeIdMatch && subResource === "restore" && method === "POST") {
+        if (caller.role !== "SUPER_ADMIN") {
+          await this.jsonResponse(route, { success: false, message: "Forbidden: SUPER_ADMIN required" }, 403, latency);
+          return;
+        }
+        const st = storesState.find((s) => s.id === storeIdMatch);
+        if (st) st.isActive = true;
+        await this.jsonResponse(route, { success: true, data: st, message: "Store restored" }, 200, latency);
+        return;
+      }
+
+      if (storeIdMatch && (subResource === "attributes" || subResource === "attribute-templates")) {
+        const st = storesState.find((s) => s.id === storeIdMatch || s.slug === storeIdMatch) || storesState[0];
+        if (method === "POST") {
+          const body = route.request().postDataJSON() || {};
+          const name = String(body.name || "").trim();
+          if (!name) {
+            await this.jsonResponse(route, { success: false, message: "Attribute name is required" }, 400, latency);
+            return;
+          }
+          if (st.attributeTemplates.some((a: any) => a.name.toLowerCase() === name.toLowerCase())) {
+            await this.jsonResponse(route, { success: false, message: "Attribute already exists" }, 409, latency);
+            return;
+          }
+          const created = { id: `attr-${Date.now()}`, name, values: body.values || ["Default"] };
+          st.attributeTemplates.push(created);
+          await this.jsonResponse(route, { success: true, data: created }, 201, latency);
+          return;
+        }
+        await this.jsonResponse(route, { success: true, data: st.attributeTemplates }, 200, latency);
+        return;
+      }
+
+      if (storeIdMatch && subResource === "categories") {
+        if (method === "POST") {
+          const body = route.request().postDataJSON() || {};
+          const created = {
+            id: `cat-mock-${Date.now()}`,
+            name: body.name || "Store Category",
+            slug: slugify(body.name || "store-category"),
+            storeId: storeIdMatch,
+            isActive: true,
+          };
+          state.categories.push(created);
+          await this.jsonResponse(route, { success: true, data: created }, 201, latency);
+          return;
+        }
+        await this.jsonResponse(
+          route,
+          { success: true, data: state.categories.filter((c: any) => c.storeId === storeIdMatch) },
+          200,
+          latency
+        );
+        return;
+      }
+
+      if (!storeIdMatch && method === "POST") {
+        if (caller.role !== "SUPER_ADMIN") {
+          await this.jsonResponse(route, { success: false, message: "Forbidden: SUPER_ADMIN required" }, 403, latency);
+          return;
+        }
+        const body = route.request().postDataJSON() || {};
+        const name = String(body.name || "").trim();
+        const slug = slugify(body.slug || name);
+        if (!name) {
+          await this.jsonResponse(route, { success: false, message: "Store name is required" }, 400, latency);
+          return;
+        }
+        if (storesState.some((s) => s.slug === slug)) {
+          await this.jsonResponse(route, { success: false, message: "A store with this slug already exists" }, 409, latency);
+          return;
+        }
+        const created = {
+          id: `store-mock-${Date.now()}`,
+          name,
+          slug,
+          description: body.description || null,
+          accentColor: body.accentColor || "#3B82F6",
+          sortOrder: Number(body.sortOrder ?? 10),
+          isActive: body.isActive !== false,
+          logoUrl: null,
+          bannerUrl: null,
+          attributeTemplates: [],
+        };
+        storesState.push(created);
+        await this.jsonResponse(route, { success: true, data: created }, 201, latency);
+        return;
+      }
 
       if (storeIdMatch) {
-        const store = mockStores.find((s) => s.id === storeIdMatch || s.slug === storeIdMatch) || mockStores[0];
+        const idx = storesState.findIndex((s) => s.id === storeIdMatch || s.slug === storeIdMatch);
+        const store = idx >= 0 ? storesState[idx] : storesState[0];
+        if (method === "PUT" || method === "PATCH") {
+          const body = route.request().postDataJSON() || {};
+          Object.assign(store, body);
+          await this.jsonResponse(route, { success: true, data: store }, 200, latency);
+          return;
+        }
+        if (method === "DELETE") {
+          if (caller.role !== "SUPER_ADMIN") {
+            await this.jsonResponse(route, { success: false, message: "Forbidden: SUPER_ADMIN required" }, 403, latency);
+            return;
+          }
+          store.isActive = false;
+          await this.jsonResponse(route, { success: true, message: "Store deleted" }, 200, latency);
+          return;
+        }
         const storeCategories = state.categories.filter((c) => c.storeId === store.id);
         const storeProductsCount = state.products.filter((p) => p.storeId === store.id).length;
         await this.jsonResponse(
@@ -1144,7 +1552,7 @@ export class NetworkMockHelper {
             data: {
               ...store,
               categories: storeCategories,
-              attributeTemplates: [],
+              attributeTemplates: store.attributeTemplates || [],
               _count: { products: storeProductsCount, categories: storeCategories.length },
             },
           },
@@ -1154,7 +1562,7 @@ export class NetworkMockHelper {
         return;
       }
 
-      const enrichedStores = mockStores.map((s) => ({
+      const enrichedStores = storesState.map((s) => ({
         ...s,
         _count: {
           products: state.products.filter((p) => p.storeId === s.id).length,
@@ -1816,6 +2224,450 @@ export class NetworkMockHelper {
         .map(({ password: _pw, ...safe }) => safe);
 
       await this.jsonResponse(route, { success: true, data: adminList }, 200, latency);
+    });
+
+    // 11. Coupons Management
+    const couponsState: any[] = [
+      {
+        id: "cpn-mock-1",
+        code: "WELCOME15",
+        description: "15% Welcome Offer",
+        discountType: "PERCENTAGE",
+        discountValue: 15,
+        usageLimit: 100,
+        usedCount: 5,
+        startDate: "2026-01-01T00:00:00.000Z",
+        endDate: "2027-12-31T00:00:00.000Z",
+        isActive: true,
+        showOnStorefront: true,
+      },
+    ];
+    await page.route("**/api/v1/admin/coupons**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const method = route.request().method();
+      const urlObj = new URL(route.request().url());
+      const idPart = (urlObj.pathname.split("/admin/coupons")[1] || "").replace(/^\//, "");
+      if (method === "POST") {
+        const body = route.request().postDataJSON() || {};
+        const code = String(body.code || "").trim().toUpperCase();
+        const val = Number(body.discountValue ?? 0);
+        if (!code || val <= 0 || (body.discountType === "PERCENTAGE" && val > 100)) {
+          await this.jsonResponse(route, { success: false, message: "Invalid coupon code or discount boundary" }, 400, latency);
+          return;
+        }
+        if (body.startDate && body.endDate && new Date(body.endDate) <= new Date(body.startDate)) {
+          await this.jsonResponse(route, { success: false, message: "End date must be after start date" }, 400, latency);
+          return;
+        }
+        if (couponsState.some((c) => c.code === code)) {
+          await this.jsonResponse(route, { success: false, message: "Coupon code already exists" }, 409, latency);
+          return;
+        }
+        const created = { id: `cpn-mock-${Date.now()}`, usedCount: 0, isActive: true, ...body, code };
+        couponsState.unshift(created);
+        await this.jsonResponse(route, { success: true, data: created }, 201, latency);
+        return;
+      }
+      if ((method === "PUT" || method === "PATCH") && idPart) {
+        const target = couponsState.find((c) => c.id === idPart);
+        if (target) Object.assign(target, route.request().postDataJSON() || {});
+        await this.jsonResponse(route, { success: true, data: target }, 200, latency);
+        return;
+      }
+      if (method === "DELETE" && idPart) {
+        const idx = couponsState.findIndex((c) => c.id === idPart);
+        if (idx >= 0) couponsState.splice(idx, 1);
+        await this.jsonResponse(route, { success: true, message: "Coupon deleted" }, 200, latency);
+        return;
+      }
+      const skip = Number(urlObj.searchParams.get("skip") || 0);
+      const take = Number(urlObj.searchParams.get("take") || 20);
+      await this.jsonResponse(route, { success: true, data: couponsState.slice(skip, skip + take), total: couponsState.length }, 200, latency);
+    });
+
+    // 12. Reviews Moderation
+    const adminReviewsState: any[] = [
+      {
+        id: "rev-admin-1",
+        rating: 5,
+        body: "Great product!",
+        status: "PENDING",
+        createdAt: "2026-10-01T10:00:00.000Z",
+        user: { fullName: "Arjun Patel", email: "arjun.patel@example.com" },
+        product: { name: "Pro Running Sneakers", slug: "pro-running-sneakers" },
+      },
+      {
+        id: "rev-admin-2",
+        rating: 1,
+        body: "Spam link",
+        status: "REJECTED",
+        createdAt: "2026-10-02T10:00:00.000Z",
+        user: { fullName: "Spammer", email: "spam@example.com" },
+        product: { name: "Pro Running Sneakers", slug: "pro-running-sneakers" },
+      },
+    ];
+    await page.route("**/api/v1/admin/reviews**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const method = route.request().method();
+      const urlObj = new URL(route.request().url());
+      const sub = (urlObj.pathname.split("/admin/reviews")[1] || "").replace(/^\//, "");
+      const [idPart, action] = sub.split("/");
+      if (method === "PUT" && idPart && (action === "approve" || action === "reject")) {
+        const target = adminReviewsState.find((r) => r.id === idPart);
+        if (target) target.status = action === "approve" ? "APPROVED" : "REJECTED";
+        await this.jsonResponse(route, { success: true, data: target }, 200, latency);
+        return;
+      }
+      if (method === "DELETE" && idPart) {
+        const idx = adminReviewsState.findIndex((r) => r.id === idPart);
+        if (idx >= 0) adminReviewsState.splice(idx, 1);
+        await this.jsonResponse(route, { success: true, message: "Review deleted" }, 200, latency);
+        return;
+      }
+      const status = urlObj.searchParams.get("status");
+      const filtered = status ? adminReviewsState.filter((r) => r.status === status) : adminReviewsState;
+      await this.jsonResponse(route, { success: true, data: filtered }, 200, latency);
+    });
+
+    // 13. Payments & Refunds
+    const paymentsState: any[] = [
+      {
+        id: "pay-mock-1",
+        orderId: adminOrders[0]?.id || "order-mock-1",
+        orderNumber: adminOrders[0]?.orderNumber || "AZ-2026-001",
+        customerEmail: "arjun.patel@example.com",
+        amount: 3499,
+        refundedAmount: 0,
+        status: "CAPTURED",
+        provider: "RAZORPAY",
+        gatewayPaymentId: "pay_rzp_mock_1",
+        createdAt: "2026-10-01T10:00:00.000Z",
+      },
+    ];
+    await page.route("**/api/v1/admin/payments**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const method = route.request().method();
+      const urlObj = new URL(route.request().url());
+      const sub = (urlObj.pathname.split("/admin/payments")[1] || "").replace(/^\//, "");
+      const [idPart, action] = sub.split("/");
+      if (method === "POST" && idPart && action === "refund") {
+        const target = paymentsState.find((p) => p.id === idPart || p.orderId === idPart);
+        if (!target) {
+          await this.jsonResponse(route, { success: false, message: "Payment not found" }, 404, latency);
+          return;
+        }
+        if (target.status === "REFUNDED") {
+          await this.jsonResponse(route, { success: false, message: "Payment has already been refunded" }, 409, latency);
+          return;
+        }
+        const body = route.request().postDataJSON() || {};
+        const reqAmt = body.amount !== undefined ? Number(body.amount) : target.amount - target.refundedAmount;
+        if (reqAmt <= 0 || target.refundedAmount + reqAmt > target.amount) {
+          await this.jsonResponse(route, { success: false, message: "Refund exceeds captured amount" }, 400, latency);
+          return;
+        }
+        target.refundedAmount += reqAmt;
+        target.status = target.refundedAmount >= target.amount ? "REFUNDED" : "PARTIALLY_REFUNDED";
+        await this.jsonResponse(route, { success: true, data: target }, 200, latency);
+        return;
+      }
+      const q = (urlObj.searchParams.get("search") || urlObj.searchParams.get("q") || "").toLowerCase();
+      const list = q
+        ? paymentsState.filter(
+            (p) =>
+              p.orderNumber.toLowerCase().includes(q) ||
+              p.gatewayPaymentId.toLowerCase().includes(q) ||
+              p.customerEmail.toLowerCase().includes(q)
+          )
+        : paymentsState;
+      await this.jsonResponse(route, { success: true, data: list }, 200, latency);
+    });
+
+    // 14. Shipments
+    const shipmentsState: any[] = [
+      {
+        id: "shp-mock-1",
+        orderId: adminOrders[0]?.id || "order-mock-1",
+        orderNumber: adminOrders[0]?.orderNumber || "AZ-2026-001",
+        storeId: "store-mock-1",
+        carrier: "BlueDart",
+        trackingNumber: "BD123456789",
+        status: "IN_TRANSIT",
+        createdAt: "2026-10-02T10:00:00.000Z",
+      },
+    ];
+    await page.route("**/api/v1/admin/shipments**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const method = route.request().method();
+      const urlObj = new URL(route.request().url());
+      const idPart = (urlObj.pathname.split("/admin/shipments")[1] || "").replace(/^\//, "");
+      if (method === "POST") {
+        const body = route.request().postDataJSON() || {};
+        const ord = adminOrders.find((o: any) => o.id === body.orderId);
+        if (ord && (ord.status === "CANCELLED" || ord.paymentStatus === "UNPAID")) {
+          await this.jsonResponse(route, { success: false, message: "Cannot create shipment for cancelled or unpaid order" }, 400, latency);
+          return;
+        }
+        const created = { id: `shp-mock-${Date.now()}`, storeId: "store-mock-1", status: "LABEL_CREATED", ...body };
+        shipmentsState.unshift(created);
+        await this.jsonResponse(route, { success: true, data: created }, 201, latency);
+        return;
+      }
+      if (method === "PATCH" && idPart) {
+        const target = shipmentsState.find((s) => s.id === idPart);
+        if (!target) {
+          await this.jsonResponse(route, { success: false, message: "Shipment not found" }, 404, latency);
+          return;
+        }
+        if (caller.role === "STORE_MANAGER" && target.storeId !== "store-mock-1") {
+          await this.jsonResponse(route, { success: false, message: "Forbidden: cross-store shipment access" }, 403, latency);
+          return;
+        }
+        Object.assign(target, route.request().postDataJSON() || {});
+        await this.jsonResponse(route, { success: true, data: target }, 200, latency);
+        return;
+      }
+      const list =
+        caller.role === "STORE_MANAGER" ? shipmentsState.filter((s) => s.storeId === "store-mock-1") : shipmentsState;
+      await this.jsonResponse(route, { success: true, data: list }, 200, latency);
+    });
+
+    // 15. Analytics
+    await page.route("**/api/v1/admin/analytics**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      await this.jsonResponse(
+        route,
+        {
+          success: true,
+          data: {
+            period: { days: 30, since: "2026-09-01T00:00:00.000Z" },
+            totalRevenue: 14995,
+            totalOrders: 3,
+            averageOrderValue: 4998.33,
+            newCustomers: 4,
+            dailyTrend: [{ date: "2026-10-01", revenue: 6998, orders: 2 }],
+            revenueByDay: [
+              { day: "2026-10-01", revenue: 6998, orders: 2 },
+              { day: "2026-10-02", revenue: 7997, orders: 1 },
+            ],
+            topProducts: [
+              { id: "prod-mock-1", name: "Pro Running Sneakers", store: "Shoes", orders: 3, revenue: 10497, unitsSold: 3 },
+              { id: "prod-mock-2", name: "Classic White T-Shirt", store: "Fashion", orders: 1, revenue: 4498, unitsSold: 1 },
+            ],
+            topStores: [
+              { name: "Shoes", orders: 3, revenue: 10497 },
+              { name: "Fashion", orders: 1, revenue: 4498 },
+            ],
+            ordersByStatus: [
+              { status: "CONFIRMED", count: 1, revenue: 3499 },
+              { status: "DELIVERED", count: 2, revenue: 11496 },
+            ],
+          },
+        },
+        200,
+        latency
+      );
+    });
+
+    // 16. Storefront CMS Builder
+    const cmsState: any[] = [
+      {
+        id: "cms-mock-1",
+        page: "home",
+        type: "HERO",
+        title: "Autumn Collection",
+        content: "<p>Discover new arrivals</p>",
+        sortOrder: 1,
+        isActive: true,
+      },
+    ];
+    await page.route("**/api/v1/admin/storefront**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const method = route.request().method();
+      const urlObj = new URL(route.request().url());
+      const sub = (urlObj.pathname.split("/admin/storefront")[1] || "").replace(/^\//, "");
+      if (sub === "reorder" && method === "PATCH") {
+        await this.jsonResponse(route, { success: true, message: "Reordered" }, 200, latency);
+        return;
+      }
+      const [idPart, action] = sub.split("/");
+      if (action === "duplicate" && method === "POST") {
+        const orig = cmsState.find((c) => c.id === idPart) || cmsState[0];
+        const copy = { ...orig, id: `cms-mock-${Date.now()}`, title: `${orig.title} (Copy)` };
+        cmsState.push(copy);
+        await this.jsonResponse(route, { success: true, data: copy }, 201, latency);
+        return;
+      }
+      if (method === "POST" && !idPart) {
+        const body = route.request().postDataJSON() || {};
+        const sanitized = String(body.content || "").replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "").replace(/on\w+=/gi, "");
+        const created = { id: `cms-mock-${Date.now()}`, sortOrder: cmsState.length + 1, isActive: true, ...body, content: sanitized };
+        cmsState.push(created);
+        await this.jsonResponse(route, { success: true, data: created }, 201, latency);
+        return;
+      }
+      if (idPart) {
+        const idx = cmsState.findIndex((c) => c.id === idPart);
+        if (method === "PUT") {
+          if (idx >= 0) Object.assign(cmsState[idx], route.request().postDataJSON() || {});
+          await this.jsonResponse(route, { success: true, data: cmsState[idx] }, 200, latency);
+          return;
+        }
+        if (method === "DELETE") {
+          if (idx >= 0) cmsState.splice(idx, 1);
+          await this.jsonResponse(route, { success: true, message: "Deleted" }, 200, latency);
+          return;
+        }
+        await this.jsonResponse(route, { success: true, data: cmsState[idx] || cmsState[0] }, 200, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: true, data: cmsState }, 200, latency);
+    });
+
+    // 17. Customers Directory
+    await page.route("**/api/v1/admin/customers**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const method = route.request().method();
+      const urlObj = new URL(route.request().url());
+      const sub = (urlObj.pathname.split("/admin/customers")[1] || "").replace(/^\//, "");
+      const idPart = sub.split("/")[0];
+      const customers = state.users.filter((u: any) => u.role === "CUSTOMER");
+      if (idPart) {
+        const target = customers.find((c: any) => c.id === idPart) || customers[0];
+        if (method === "PATCH" || method === "PUT") {
+          const body = route.request().postDataJSON() || {};
+          if (body.isActive !== undefined) target.isActive = body.isActive;
+          if (body.status !== undefined) target.isActive = body.status === "ACTIVE";
+          await this.jsonResponse(route, { success: true, data: target }, 200, latency);
+          return;
+        }
+        await this.jsonResponse(route, { success: true, data: { ...target, orders: adminOrders } }, 200, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: true, data: customers }, 200, latency);
+    });
+
+    // 18. Notifications, Preferences, Sessions, Search, Audit Logs, CSV Exports
+    const notificationsState: any[] = [
+      { id: "notif-mock-1", userId: defaultUser.id, title: "New Order Received", message: "Order AZ-2026-001", isRead: false, createdAt: "2026-10-01T10:00:00.000Z" },
+      { id: "notif-other-admin", userId: "admin-other-99", title: "Private Alert", message: "Other admin alert", isRead: false, createdAt: "2026-10-01T10:00:00.000Z" },
+    ];
+    await page.route("**/api/v1/admin/notifications**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const method = route.request().method();
+      const urlObj = new URL(route.request().url());
+      const sub = (urlObj.pathname.split("/admin/notifications")[1] || "").replace(/^\//, "");
+      if (sub === "read-all" && method === "PATCH") {
+        notificationsState.filter((n) => n.userId === caller.id).forEach((n) => (n.isRead = true));
+        await this.jsonResponse(route, { success: true, message: "All read" }, 200, latency);
+        return;
+      }
+      if (sub.endsWith("/read") && method === "PATCH") {
+        const idPart = sub.replace(/\/read$/, "");
+        const target = notificationsState.find((n) => n.id === idPart);
+        if (!target || target.userId !== caller.id) {
+          await this.jsonResponse(route, { success: false, message: "Forbidden" }, 403, latency);
+          return;
+        }
+        target.isRead = true;
+        await this.jsonResponse(route, { success: true, data: target }, 200, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: true, data: notificationsState.filter((n) => n.userId === caller.id) }, 200, latency);
+    });
+
+    let notifPrefs = { orderAlerts: true, lowStockAlerts: true };
+    await page.route("**/api/v1/admin/notification-preferences**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      if (route.request().method() === "PUT") {
+        notifPrefs = { ...notifPrefs, ...(route.request().postDataJSON() || {}) };
+      }
+      await this.jsonResponse(route, { success: true, data: notifPrefs }, 200, latency);
+    });
+
+    const sessionsState: any[] = [
+      { id: "sess-own-1", userId: defaultUser.id, userAgent: "Chrome", createdAt: "2026-10-01T10:00:00.000Z" },
+      { id: "sess-other-1", userId: "admin-other-99", userAgent: "Firefox", createdAt: "2026-10-01T10:00:00.000Z" },
+    ];
+    await page.route("**/api/v1/admin/sessions**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const urlObj = new URL(route.request().url());
+      const idPart = (urlObj.pathname.split("/admin/sessions")[1] || "").replace(/^\//, "");
+      if (route.request().method() === "DELETE" && idPart) {
+        const idx = sessionsState.findIndex((s) => s.id === idPart);
+        if (idx < 0 || sessionsState[idx].userId !== caller.id) {
+          await this.jsonResponse(route, { success: false, message: "Forbidden" }, 403, latency);
+          return;
+        }
+        sessionsState.splice(idx, 1);
+        await this.jsonResponse(route, { success: true, message: "Session revoked" }, 200, latency);
+        return;
+      }
+      await this.jsonResponse(route, { success: true, data: sessionsState.filter((s) => s.userId === caller.id) }, 200, latency);
+    });
+
+    await page.route("**/api/v1/admin/search**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      await this.jsonResponse(
+        route,
+        {
+          success: true,
+          data: {
+            orders: adminOrders.slice(0, 5),
+            products: state.products.slice(0, 5),
+            customers: state.users.filter((u: any) => u.role === "CUSTOMER").slice(0, 5),
+            stores: storesState.slice(0, 5),
+          },
+        },
+        200,
+        latency
+      );
+    });
+
+    await page.route("**/api/v1/admin/audit-logs**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      await this.jsonResponse(
+        route,
+        {
+          success: true,
+          data: [{ id: "audit-1", actorId: caller.id, action: "UPDATE_STORE", entityType: "Store", createdAt: "2026-10-01T10:00:00.000Z" }],
+        },
+        200,
+        latency
+      );
+    });
+
+    await page.route("**/api/v1/admin/export/**", async (route) => {
+      const caller = await enforceAdminAuth(route);
+      if (!caller) return;
+      const url = route.request().url();
+      if (url.includes("/export/customers") && caller.role !== "SUPER_ADMIN") {
+        await this.jsonResponse(route, { success: false, message: "Forbidden: SUPER_ADMIN required" }, 403, latency);
+        return;
+      }
+      const csv = url.includes("/export/customers")
+        ? "id,fullName,email,status\ncust-1,Arjun Patel,arjun.patel@example.com,ACTIVE\n"
+        : "id,sku,quantity\nvar-1,SKU-1,25\n";
+      await route.fulfill({
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv",
+          "Access-Control-Allow-Origin": "*",
+        },
+        body: csv,
+      });
     });
   }
 }

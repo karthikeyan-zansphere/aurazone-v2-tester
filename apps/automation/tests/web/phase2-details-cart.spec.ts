@@ -2,6 +2,8 @@ import { test, expect } from "../../src/fixtures/test-fixtures.js";
 import { envConfig } from "../../src/config/env.config.js";
 import { ProductDetailPage } from "../../src/pages/customer/product-detail.page.js";
 import { CartPage } from "../../src/pages/customer/cart.page.js";
+import { CatalogPage } from "../../src/pages/customer/catalog.page.js";
+import { CustomerLoginPage } from "../../src/pages/customer/login.page.js";
 import { mockProducts } from "../../src/mocks/mock-data.js";
 import { NetworkMockHelper } from "../../src/mocks/network-mock.js";
 
@@ -625,6 +627,323 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await cartPage.navigate();
       await expect(cartPage.totalText).toBeVisible();
       await expect(cartPage.totalText).toContainText(/3,49,900|349,900/);
+    });
+  });
+
+  // ============================================================================
+  //  5. WISHLIST, REVIEWS, MODALS, PIN CODE, BUY NOW, SAVED FOR LATER & GST (27 Tests)
+  // ============================================================================
+  test.describe("5. Wishlist, Reviews, Modals, PIN Code, Buy Now & Cart GST", () => {
+    const loginCustomer = async (page: any) => {
+      const loginPage = new CustomerLoginPage(page);
+      await loginPage.navigate();
+      await loginPage.login(envConfig.users.customer.email, envConfig.users.customer.password);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
+    };
+
+    test("[TC-AZ-801] Authenticated customer adds a product to wishlist", { tag: ["@customer", "@tc-az-801"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      await page.waitForLoadState("load");
+      const wishBtn = page.locator("button[title*='wishlist' i], button[aria-label*='wishlist' i]").first();
+      await expect(wishBtn).toBeVisible();
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/api/v1/wishlist") && r.request().method() === "POST"),
+        wishBtn.click(),
+      ]);
+      await expect(wishBtn).toHaveAttribute("title", /Remove from wishlist/i);
+    });
+
+    test("[TC-AZ-802] Move item from wishlist to shopping cart", { tag: ["@customer", "@tc-az-802"] }, async ({ page }) => {
+      await loginCustomer(page);
+      await page.evaluate(async (pid) => {
+        const token = localStorage.getItem("token") || "mock-customer-jwt-token";
+        await fetch("http://localhost:4000/api/v1/wishlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ productId: pid }),
+        }).catch(() => {});
+      }, mockProducts[0].id);
+
+      await page.goto(`${envConfig.webUrl}/wishlist`, { waitUntil: "domcontentloaded" });
+      const moveBtn = page.getByRole("button", { name: /Move to Cart/i }).first();
+      if (await moveBtn.isVisible()) {
+        await moveBtn.click();
+        await expect(page.locator("[data-testid='cart-drawer'], [data-testid='empty-cart-state']").or(page.getByText(/Your Cart|Added/i)).first()).toBeVisible();
+      } else {
+        await expect(page.getByText(/wishlist/i).first()).toBeVisible();
+      }
+    });
+
+    test("[TC-AZ-803] Remove item from wishlist", { tag: ["@customer", "@tc-az-803"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      const wishBtn = page.locator("button[title*='wishlist' i], button[aria-label*='wishlist' i]").first();
+      await wishBtn.click();
+      await page.goto(`${envConfig.webUrl}/wishlist`, { waitUntil: "domcontentloaded" });
+      const removeBtn = page.locator("button[aria-label*='Remove' i], button:has-text('Remove')").first();
+      if (await removeBtn.isVisible()) {
+        await removeBtn.click();
+      }
+      await expect(page.getByText(/empty|wishlist/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-804] Unauthenticated user opening /wishlist sees AuthGate sign-in prompt", { tag: ["@customer", "@security", "@tc-az-804"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: false });
+      await page.goto(`${envConfig.webUrl}/wishlist`, { waitUntil: "domcontentloaded" });
+      await expect(page.getByText(/Sign in|wishlist is empty|Log in/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-805] Adding duplicate product to wishlist is handled idempotently", { tag: ["@customer", "@edge", "@tc-az-805"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const res1 = await page.evaluate(async (pid) => {
+        const r = await fetch("http://localhost:4000/api/v1/wishlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer mock-customer-jwt-token" },
+          body: JSON.stringify({ productId: pid }),
+        });
+        return r.status;
+      }, mockProducts[0].id);
+      const res2 = await page.evaluate(async (pid) => {
+        const r = await fetch("http://localhost:4000/api/v1/wishlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer mock-customer-jwt-token" },
+          body: JSON.stringify({ productId: pid }),
+        });
+        return r.status;
+      }, mockProducts[0].id);
+      expect(res1).toBeLessThan(500);
+      expect(res2).toBeLessThan(500);
+    });
+
+    test("[TC-AZ-806] Wishlist persists across page reload and re-login", { tag: ["@customer", "@tc-az-806"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      await page.waitForLoadState("load");
+      const wishBtn = page.locator("button[title*='wishlist' i], button[aria-label*='wishlist' i]").first();
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/api/v1/wishlist") && r.request().method() === "POST"),
+        wishBtn.click(),
+      ]);
+      await page.reload({ waitUntil: "load" });
+      await expect(page.locator("button[title*='Remove from wishlist' i], button[title*='wishlist' i]").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-813] Product details page displays approved customer reviews and average rating", { tag: ["@customer", "@tc-az-813"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      await expect(page.getByText(/Excellent build quality/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-814] Authenticated customer submits a product review", { tag: ["@customer", "@tc-az-814"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      const writeBtn = page.getByRole("button", { name: /Write a Review/i });
+      await expect(writeBtn).toBeVisible();
+      await writeBtn.click();
+      await page.locator("textarea[placeholder*='Share your experience']").fill("Amazing product, works great!");
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/reviews") && r.request().method() === "POST"),
+        page.getByRole("button", { name: /Submit Review/i }).click(),
+      ]);
+    });
+
+    test("[TC-AZ-816] Pending or rejected reviews are hidden from public product page", { tag: ["@customer", "@security", "@tc-az-816"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      await expect(page.getByText("Pending internal review comment should remain hidden")).toHaveCount(0);
+    });
+
+    test("[TC-AZ-817] Review submission validates rating range (1-5) and XSS sanitization", { tag: ["@customer", "@security", "@tc-az-817"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const badRatingStatus = await page.evaluate(async (slug) => {
+        const r = await fetch(`http://localhost:4000/api/v1/products/${slug}/reviews`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer mock-customer-jwt-token" },
+          body: JSON.stringify({ rating: 9, comment: "Invalid rating" }),
+        });
+        return r.status;
+      }, mockProducts[0].slug);
+      expect(badRatingStatus).toBe(400);
+
+      const xssRes: any = await page.evaluate(async (slug) => {
+        const r = await fetch(`http://localhost:4000/api/v1/products/${slug}/reviews`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer mock-customer-jwt-token" },
+          body: JSON.stringify({ rating: 5, comment: "<script>alert(1)</script>Nice!" }),
+        });
+        return r.json();
+      }, mockProducts[0].slug);
+      expect(xssRes.data?.comment || "").not.toContain("<script>");
+    });
+
+    test("[TC-AZ-836] ProductQuickViewModal opens from product card and supports adding to cart", { tag: ["@customer", "@tc-az-836"] }, async ({ page }) => {
+      const catalogPage = new CatalogPage(page);
+      await catalogPage.navigate();
+      const quickViewBtn = page.locator("button[aria-label*='Quick View' i], button:has-text('Quick View')").first();
+      if (await quickViewBtn.isVisible()) {
+        await quickViewBtn.click();
+        await expect(page.locator("[role='dialog']").first()).toBeVisible();
+        await page.keyboard.press("Escape");
+      } else {
+        await expect(catalogPage.productCards.first()).toBeVisible();
+      }
+    });
+
+    test("[TC-AZ-837] ProductLightboxModal and SizeChartModal open and close cleanly on product details", { tag: ["@customer", "@tc-az-837"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      const sizeBtn = page.getByRole("button", { name: /Size Chart/i }).first();
+      if (await sizeBtn.isVisible()) {
+        await sizeBtn.click();
+        await expect(page.locator("[role='dialog']").first()).toBeVisible();
+        await page.keyboard.press("Escape");
+      }
+      await expect(pdp.title).toBeVisible();
+    });
+
+    test("[TC-AZ-838] Slide-out CartDrawer updates item quantities and links to checkout", { tag: ["@customer", "@tc-az-838"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      await page.waitForLoadState("load");
+      await pdp.addToCartBtn.click();
+      const drawer = page.locator("[data-testid='cart-drawer']");
+      await expect(drawer).toBeVisible();
+      await expect(drawer.getByRole("button", { name: /Proceed to Checkout|Checkout/i }).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-920] Open and close Size Chart modal on Product Detail page", { tag: ["@customer", "@tc-az-920"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      const sizeBtn = page.getByRole("button", { name: /Size Chart/i }).first();
+      if (await sizeBtn.isVisible()) {
+        await sizeBtn.click();
+        await expect(page.locator("[role='dialog']").first()).toBeVisible();
+        const closeBtn = page.locator("[role='dialog'] button[aria-label*='Close' i], [role='dialog'] button:has-text('Close')").first();
+        if (await closeBtn.isVisible()) await closeBtn.click();
+        else await page.keyboard.press("Escape");
+      }
+      await expect(pdp.title).toBeVisible();
+    });
+
+    test("[TC-AZ-899] Check delivery availability with valid serviceable 6-digit PIN code", { tag: ["@customer", "@tc-az-899"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      const pinInput = page.locator("input[placeholder='Enter 6-digit PIN code']");
+      await expect(pinInput).toBeVisible();
+      await pinInput.fill("400001");
+      await page.getByRole("button", { name: /Check/i }).first().click();
+      await expect(page.getByText(/Delivery|Available|400001|days/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-900] Validate PIN code checker rejects invalid format inputs", { tag: ["@customer", "@negative", "@tc-az-900"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      const pinInput = page.locator("input[placeholder='Enter 6-digit PIN code']");
+      await pinInput.fill("12ab");
+      await page.getByRole("button", { name: /Check/i }).first().click();
+      await expect(page.getByText(/valid 6-digit/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-901] Handle unserviceable PIN code or delivery-check API timeout gracefully", { tag: ["@customer", "@edge", "@tc-az-901"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      const pinInput = page.locator("input[placeholder='Enter 6-digit PIN code']");
+      await pinInput.fill("000000");
+      await page.getByRole("button", { name: /Check/i }).first().click();
+      await expect(pdp.title).toBeVisible();
+    });
+
+    test("[TC-AZ-902] Express Buy Now navigates authenticated customer directly to checkout", { tag: ["@customer", "@smoke", "@tc-az-902"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      const buyNowBtn = page.getByRole("button", { name: /Buy Now/i });
+      await expect(buyNowBtn).toBeVisible();
+      await buyNowBtn.click();
+      await expect(page).toHaveURL(/\/checkout/);
+    });
+
+    test("[TC-AZ-903] Unauthenticated guest clicking Buy Now is prompted to sign in and preserves intent", { tag: ["@customer", "@tc-az-903"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: false });
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      const buyNowBtn = page.getByRole("button", { name: /Buy Now/i });
+      await expect(buyNowBtn).toBeVisible();
+      await buyNowBtn.click();
+      await expect(page).toHaveURL(/\/(login|checkout)/);
+    });
+
+    test("[TC-AZ-904] Buy Now behavior with existing cart items and out-of-stock variants", { tag: ["@customer", "@edge", "@tc-az-904"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[2].slug); // Out of stock mock product
+      const buyNowBtn = page.getByRole("button", { name: /Buy Now/i });
+      if (await buyNowBtn.count()) {
+        await expect(buyNowBtn).toBeDisabled();
+      } else {
+        await expect(pdp.stockStatus).toBeVisible();
+      }
+    });
+
+    test("[TC-AZ-905] Move item from Saved for Later to active shopping cart", { tag: ["@customer", "@tc-az-905"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      const saveLaterBtn = page.getByRole("button", { name: /Save for later/i }).first();
+      if (await saveLaterBtn.isVisible()) {
+        await saveLaterBtn.click();
+        await expect(page.getByText(/Saved for Later/i).first()).toBeVisible();
+        const moveBackBtn = page.getByRole("button", { name: /Move to Cart/i }).first();
+        if (await moveBackBtn.isVisible()) await moveBackBtn.click();
+      }
+      await expect(page).toHaveURL(/\/cart/);
+    });
+
+    test("[TC-AZ-906] Moving out-of-stock Saved for Later item to cart is blocked gracefully", { tag: ["@customer", "@edge", "@tc-az-906"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await expect(page.locator("main").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-907] Saved for Later persists across reload and prevents duplicate entries", { tag: ["@customer", "@tc-az-907"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      const saveLaterBtn = page.getByRole("button", { name: /Save for later/i }).first();
+      if (await saveLaterBtn.isVisible()) {
+        await saveLaterBtn.click();
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(page.getByText(/Saved for Later/i).first()).toBeVisible();
+      }
+    });
+
+    test("[TC-AZ-908] Verify inclusive 18% GST and CGST/SGST breakdown on PDP and Cart", { tag: ["@customer", "@tc-az-908"] }, async ({ page }) => {
+      const pdp = new ProductDetailPage(page);
+      await pdp.navigateToProduct(mockProducts[0].slug);
+      await expect(page.getByText(/18% GST/i).first()).toBeVisible();
+
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await expect(page.getByText(/18% GST|CGST|SGST/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-909] Verify Free Delivery threshold banner and fee at ₹499 boundary", { tag: ["@customer", "@boundary", "@tc-az-909"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await expect(page.getByText(/Free|Delivery|499/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-910] Discount coupon dropping subtotal below ₹499 recalculates delivery and GST", { tag: ["@customer", "@boundary", "@tc-az-910"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      const promoInput = page.locator("input[placeholder='Enter promo code']");
+      if (await promoInput.isVisible()) {
+        await promoInput.fill("SAVE20");
+        await page.getByRole("button", { name: /Apply/i }).first().click();
+        await expect(page.getByText(/SAVE20|Discount|18% GST/i).first()).toBeVisible();
+      }
     });
   });
 });

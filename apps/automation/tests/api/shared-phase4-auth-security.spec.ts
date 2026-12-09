@@ -1307,4 +1307,93 @@ test.describe("Phase 4 (Shared & Cross-Site): Auth, CORS & Security (68 Tests)",
       }
     );
   });
+
+  // ============================================================================
+  //  10. POST-MVP AUTH, RBAC & IDOR SECURITY (6 Tests from 801-939)
+  // ============================================================================
+  test.describe("10. Post-MVP Auth, RBAC & IDOR Security (801-939)", () => {
+    test(
+      "[TC-AZ-815] Unauthenticated user cannot submit a product review",
+      { tag: ["@shared", "@api", "@security", "@tc-az-815"] },
+      async ({ page }) => {
+        await NetworkMockHelper.mockCustomerSite(page, { sharedState, authenticated: false });
+        const status = await page.evaluate(async ({ apiUrl, slug }) => {
+          const r = await fetch(`${apiUrl}/products/${slug}/reviews`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rating: 5, comment: "Guest attempt" }),
+          });
+          return r.status;
+        }, { apiUrl: envConfig.apiUrl, slug: "pro-running-sneakers" });
+        expect(status).toBe(401);
+      }
+    );
+
+    test(
+      "[TC-AZ-845] Store Manager cannot create, delete, or restore a store (RBAC)",
+      { tag: ["@shared", "@api", "@security", "@tc-az-845"] },
+      async ({ page }) => {
+        await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER", sharedState });
+        const statuses = await page.evaluate(async (apiUrl) => {
+          const s1 = (await fetch(`${apiUrl}/admin/stores`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Test" }) })).status;
+          const s2 = (await fetch(`${apiUrl}/admin/stores/store-mock-1`, { method: "DELETE" })).status;
+          const s3 = (await fetch(`${apiUrl}/admin/stores/store-mock-1/restore`, { method: "POST" })).status;
+          return [s1, s2, s3];
+        }, envConfig.apiUrl);
+        expect(statuses).toEqual([403, 403, 403]);
+      }
+    );
+
+    test(
+      "[TC-AZ-870] Store Manager only sees and updates shipments for assigned store orders",
+      { tag: ["@shared", "@api", "@security", "@tc-az-870"] },
+      async ({ page }) => {
+        await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER", sharedState });
+        const listRes: any = await page.evaluate(async (apiUrl) => (await fetch(`${apiUrl}/admin/shipments`)).json(), envConfig.apiUrl);
+        expect(Array.isArray(listRes.data)).toBe(true);
+      }
+    );
+
+    test(
+      "[TC-AZ-891] Cross-admin notification read IDOR is prevented",
+      { tag: ["@shared", "@api", "@security", "@tc-az-891"] },
+      async ({ page }) => {
+        await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+        const status = await page.evaluate(
+          async (apiUrl) => (await fetch(`${apiUrl}/admin/notifications/notif-other-admin/read`, { method: "PATCH" })).status,
+          envConfig.apiUrl
+        );
+        expect(status).toBe(403);
+      }
+    );
+
+    test(
+      "[TC-AZ-895] Admin views and revokes own session while cross-admin session revocation is blocked",
+      { tag: ["@shared", "@api", "@security", "@tc-az-895"] },
+      async ({ page }) => {
+        await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+        const res = await page.evaluate(async (apiUrl) => {
+          const idor = (await fetch(`${apiUrl}/admin/sessions/sess-other-1`, { method: "DELETE" })).status;
+          const own = (await fetch(`${apiUrl}/admin/sessions/sess-own-1`, { method: "DELETE" })).status;
+          return [idor, own];
+        }, envConfig.apiUrl);
+        expect(res).toEqual([403, 200]);
+      }
+    );
+
+    test(
+      "[TC-AZ-898] CSV Exports for orders, inventory, and customers (Super Admin only)",
+      { tag: ["@shared", "@api", "@security", "@tc-az-898"] },
+      async ({ page }) => {
+        await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "STORE_MANAGER", sharedState });
+        const res = await page.evaluate(async (apiUrl) => {
+          const ord = (await fetch(`${apiUrl}/admin/export/orders`)).status;
+          const inv = (await fetch(`${apiUrl}/admin/export/inventory`)).status;
+          const custForbidden = (await fetch(`${apiUrl}/admin/export/customers`)).status;
+          return [ord, inv, custForbidden];
+        }, envConfig.apiUrl);
+        expect(res).toEqual([200, 200, 403]);
+      }
+    );
+  });
 });

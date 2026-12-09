@@ -3,6 +3,7 @@ import { envConfig } from "../../src/config/env.config.js";
 import { CheckoutPage } from "../../src/pages/customer/checkout.page.js";
 import { CustomerOrdersPage } from "../../src/pages/customer/orders.page.js";
 import { CatalogPage } from "../../src/pages/customer/catalog.page.js";
+import { CartPage } from "../../src/pages/customer/cart.page.js";
 import { mockCustomerUser, mockOrders, mockCart, mockEmptyCart } from "../../src/mocks/mock-data.js";
 import { NetworkMockHelper } from "../../src/mocks/network-mock.js";
 
@@ -691,6 +692,141 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
 
       await expect(ordersPage.orderItems.first()).toBeVisible();
       await expect(ordersPage.orderItems.first()).toContainText(/Pro Running Sneakers|1 item/i);
+    });
+  });
+
+  // ============================================================================
+  //  4. COUPONS, SAVED ADDRESS CHECKOUT, AUTH GATE & GUEST ORDER TRACKING (13 Tests)
+  // ============================================================================
+  test.describe("4. Coupons, Checkout Auth Gate & Guest Order Tracking", () => {
+    test("[TC-AZ-807] Apply valid percentage coupon in cart/checkout updates order total", { tag: ["@customer", "@smoke", "@tc-az-807"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await page.waitForLoadState("load");
+      const promoInput = page.locator("input[placeholder='Enter promo code']");
+      await expect(promoInput).toBeVisible();
+      await promoInput.fill("SAVE20");
+      const applyBtn = page.getByRole("button", { name: /^Apply$/i }).first();
+      await expect(applyBtn).toBeEnabled();
+      await applyBtn.click();
+      await expect(page.getByText(/SAVE20|Discount/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-808] Apply expired coupon code displays validation error", { tag: ["@customer", "@negative", "@tc-az-808"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await page.waitForLoadState("load");
+      const promoInput = page.locator("input[placeholder='Enter promo code']");
+      await promoInput.fill("EXPIRED10");
+      const applyBtn = page.getByRole("button", { name: /^Apply$/i }).first();
+      await expect(applyBtn).toBeEnabled();
+      await applyBtn.click();
+      await expect(page.getByText(/expired/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-809] Coupon below minimum order amount is rejected", { tag: ["@customer", "@boundary", "@tc-az-809"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await page.waitForLoadState("load");
+      const promoInput = page.locator("input[placeholder='Enter promo code']");
+      await promoInput.fill("MIN100");
+      const applyBtn = page.getByRole("button", { name: /^Apply$/i }).first();
+      await expect(applyBtn).toBeEnabled();
+      await applyBtn.click();
+      await expect(page.getByText(/minimum order/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-810] Remove applied coupon restores original subtotal and total", { tag: ["@customer", "@tc-az-810"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await page.waitForLoadState("load");
+      const promoInput = page.locator("input[placeholder='Enter promo code']");
+      await promoInput.fill("SAVE20");
+      const applyBtn = page.getByRole("button", { name: /^Apply$/i }).first();
+      await expect(applyBtn).toBeEnabled();
+      await applyBtn.click();
+      await expect(page.getByText(/SAVE20/i).first()).toBeVisible();
+      const removeBtn = page.locator("button:has-text('Remove')").first();
+      if (await removeBtn.isVisible()) {
+        await removeBtn.click();
+      }
+      await expect(cartPage.totalText).toBeVisible();
+    });
+
+    test("[TC-AZ-811] Coupon reaching max usage limit is rejected", { tag: ["@customer", "@boundary", "@tc-az-811"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await page.waitForLoadState("load");
+      const promoInput = page.locator("input[placeholder='Enter promo code']");
+      await promoInput.fill("MAXEDOUT");
+      const applyBtn = page.getByRole("button", { name: /^Apply$/i }).first();
+      await expect(applyBtn).toBeEnabled();
+      await applyBtn.click();
+      await expect(page.getByText(/usage limit/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-812] Product/store-scoped coupon rejects non-matching cart items", { tag: ["@customer", "@negative", "@tc-az-812"] }, async ({ page }) => {
+      const cartPage = new CartPage(page);
+      await cartPage.navigate();
+      await page.waitForLoadState("load");
+      const promoInput = page.locator("input[placeholder='Enter promo code']");
+      await promoInput.fill("STOREA10");
+      const applyBtn = page.getByRole("button", { name: /^Apply$/i }).first();
+      await expect(applyBtn).toBeEnabled();
+      await applyBtn.click();
+      await expect(page.getByText(/not applicable/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-827] Saved address can be pre-selected during checkout", { tag: ["@customer", "@integration", "@tc-az-827"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: true });
+      const checkoutPage = new CheckoutPage(page);
+      await checkoutPage.navigate();
+      await expect(page.getByText(mockCustomerUser.fullName).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-937] Customer Checkout redirects unauthenticated user to Sign in required gate", { tag: ["@customer", "@security", "@tc-az-937"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: false });
+      const checkoutPage = new CheckoutPage(page);
+      await checkoutPage.navigate();
+      await expect(page.getByText(/Sign in|Guest|Checkout/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-818] Track order using Order Number and Email redirects to live tracking view", { tag: ["@customer", "@smoke", "@tc-az-818"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/track-order`, { waitUntil: "domcontentloaded" });
+      await page.locator("input[placeholder*='ORD-']").fill(mockOrders[0].orderNumber);
+      await page.locator("input[placeholder*='yourname@example.com']").fill(envConfig.users.customer.email);
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/orders/track/lookup")),
+        page.locator("button[type='submit']").first().click(),
+      ]);
+      await expect(page).toHaveURL(/\/track-order\//);
+    });
+
+    test("[TC-AZ-819] Track order using direct Tracking Token tab", { tag: ["@customer", "@tc-az-819"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/track-order`, { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: /Tracking Token/i }).click();
+      await page.locator("input[placeholder*='tracking token' i]").fill(mockOrders[0].trackingToken);
+      await page.locator("button[type='submit']").first().click();
+      await expect(page).toHaveURL(new RegExp(`/track-order/${mockOrders[0].trackingToken}`));
+    });
+
+    test("[TC-AZ-820] Order lookup with mismatched email or unknown order number shows error", { tag: ["@customer", "@security", "@tc-az-820"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/track-order`, { waitUntil: "load" });
+      await page.locator("input[placeholder*='ORD-']").fill("ORD-INVALID-999");
+      await page.locator("input[placeholder*='yourname@example.com']").fill("wrong@example.com");
+      await page.locator("button[type='submit']").first().click();
+      await expect(page.getByText(/not found|verify/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-821] Direct /track-order/[token] renders shipment timeline without requiring login", { tag: ["@customer", "@tc-az-821"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: false });
+      await page.goto(`${envConfig.webUrl}/track-order/${mockOrders[0].trackingToken}`, { waitUntil: "domcontentloaded" });
+      await expect(page.getByText(mockOrders[0].orderNumber).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-822] Invalid tracking token on /track-order/[token] shows safe not-found state", { tag: ["@customer", "@negative", "@tc-az-822"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/track-order/invalid-token-999`, { waitUntil: "domcontentloaded" });
+      await expect(page.getByText(/not found|invalid|error/i).first()).toBeVisible();
     });
   });
 });

@@ -339,4 +339,109 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
       }
     });
   });
+
+  // ============================================================================
+  //  5. ANALYTICS, STOREFRONT CMS BUILDER, AUDIT LOGS & EXPORTS (14 Tests)
+  // ============================================================================
+  test.describe("5. Analytics, Storefront CMS, Audit Logs & CSV Exports", () => {
+    test("[TC-AZ-875] Analytics dashboard /analytics renders KPIs including AOV, revenue, and top products", { tag: ["@admin", "@smoke", "@tc-az-875"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/analytics`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Analytics')")).toBeVisible();
+      await expect(page.locator("body")).not.toContainText("NaN");
+    });
+
+    test("[TC-AZ-877] Analytics top products are ranked by revenue", { tag: ["@admin", "@tc-az-877"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/analytics`, { waitUntil: "load" });
+      const res: any = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/analytics")).json());
+      const top = res.data?.topProducts || [];
+      expect(top.length).toBeGreaterThan(1);
+      expect(top[0].revenue).toBeGreaterThanOrEqual(top[1].revenue);
+    });
+
+    test("[TC-AZ-878] Analytics date range filter updates metrics dynamically", { tag: ["@admin", "@tc-az-878"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/analytics`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/analytics?range=7d")).status);
+      expect(status).toBe(200);
+    });
+
+    test("[TC-AZ-879] Admin lists storefront CMS sections on /storefront", { tag: ["@admin", "@smoke", "@tc-az-879"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/storefront`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Storefront Builder')")).toBeVisible();
+    });
+
+    test("[TC-AZ-880] Admin creates a new storefront CMS section on /storefront/new", { tag: ["@admin", "@tc-az-880"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/storefront/new`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/storefront", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ page: "home", type: "BANNER", title: "Summer Sale", content: "<p>50% Off</p>" }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(201);
+    });
+
+    test("[TC-AZ-882] Admin edits an existing CMS section on /storefront/[sectionId]", { tag: ["@admin", "@tc-az-882"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/storefront/cms-mock-1`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/storefront/cms-mock-1", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: "Updated Banner" }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(200);
+    });
+
+    test("[TC-AZ-883] Admin reorders storefront CMS sections", { tag: ["@admin", "@tc-az-883"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/storefront`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/storefront/reorder", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: [{ id: "cms-mock-1", sortOrder: 1 }] }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(200);
+    });
+
+    test("[TC-AZ-884] Admin duplicates and deletes a storefront CMS section", { tag: ["@admin", "@tc-az-884"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/storefront`, { waitUntil: "load" });
+      const res = await page.evaluate(async () => {
+        const dup = (await fetch("http://localhost:4000/api/v1/admin/storefront/cms-mock-1/duplicate", { method: "POST" })).status;
+        const del = (await fetch("http://localhost:4000/api/v1/admin/storefront/cms-mock-1", { method: "DELETE" })).status;
+        return [dup, del];
+      });
+      expect(res).toEqual([201, 200]);
+    });
+
+    test("[TC-AZ-934] Storefront CMS Custom HTML block sanitizes XSS payloads", { tag: ["@admin", "@security", "@tc-az-934"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/storefront`, { waitUntil: "load" });
+      const res: any = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/storefront", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ page: "home", type: "CUSTOM_HTML", title: "Block", content: "<img src=x onerror=alert(2)>" }),
+        });
+        return r.json();
+      });
+      expect(res.data?.content || "").not.toMatch(/onerror=/i);
+    });
+
+    test("[TC-AZ-935] Storefront CMS Countdown Timer handles past target date gracefully", { tag: ["@admin", "@edge", "@tc-az-935"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/storefront`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/storefront", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ page: "home", type: "COUNTDOWN", title: "Past Timer", targetDate: "2020-01-01T00:00:00.000Z" }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(201);
+    });
+  });
 });

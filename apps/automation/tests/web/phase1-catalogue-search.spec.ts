@@ -550,4 +550,78 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
       }
     });
   });
+
+  // ============================================================================
+  //  6. MULTI-STORE, CMS STOREFRONT, ⌘K SEARCH & PRICE BOUNDS (7 Tests)
+  // ============================================================================
+  test.describe("6. Multi-Store Storefront, ⌘K Search & Price Bounds", () => {
+    test("[TC-AZ-833] Store landing page /store/[storeSlug] renders store branding and scoped products", { tag: ["@customer", "@tc-az-833"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/store/aurazone-electronics`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("h1, main").first()).toBeVisible();
+      await expect(page.getByText(/AuraZone|Electronics|Products|Store/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-834] Store category route /store/[storeSlug]/[categorySlug] filters products accurately", { tag: ["@customer", "@tc-az-834"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/store/aurazone-electronics/audio`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("main").first()).toBeVisible();
+      await expect(
+        page.locator("[data-testid='product-card']").or(page.getByText(/No products|Store|Audio|Electronics|Back/i)).first()
+      ).toBeVisible();
+    });
+
+    test("[TC-AZ-835] Home storefront renders dynamic CMS sections and AnnouncementBar", { tag: ["@customer", "@tc-az-835"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("header, nav").first()).toBeVisible();
+      await expect(page.locator("main, section").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-839] SearchOverlay and MobileBottomNav work on desktop and mobile viewports", { tag: ["@customer", "@responsive", "@tc-az-839"] }, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
+      await page.keyboard.press("Control+k");
+      const searchInput = page.locator("input[placeholder*='Search products'], input[type='search']").first();
+      if (await searchInput.isVisible()) {
+        await searchInput.fill("Headphones");
+        await searchInput.press("Enter");
+      }
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("nav, header").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-918] Open Global Command-K Search modal with keyboard shortcut and search product", { tag: ["@customer", "@tc-az-918"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "load" });
+      await page.keyboard.press("Control+k");
+      const searchInput = page.locator("input[placeholder*='Search products'], input[type='search']").first();
+      if (!(await searchInput.isVisible())) {
+        const trigger = page.locator("button[aria-label*='Search' i], button:has-text('Search')").first();
+        if (await trigger.isVisible()) await trigger.click();
+      }
+      await expect(searchInput).toBeVisible();
+      await searchInput.fill("Wireless");
+      await expect(searchInput).toHaveValue("Wireless");
+    });
+
+    test("[TC-AZ-919] Global Command-K Search handles special characters and empty results gracefully", { tag: ["@customer", "@security", "@tc-az-919"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "load" });
+      await page.keyboard.press("Control+k");
+      const searchInput = page.locator("input[placeholder*='Search products'], input[type='search']").first();
+      if (!(await searchInput.isVisible())) {
+        const trigger = page.locator("button[aria-label*='Search' i], button:has-text('Search')").first();
+        if (await trigger.isVisible()) await trigger.click();
+      }
+      await expect(searchInput).toBeVisible();
+      await searchInput.fill("<script>alert(1)</script>@@##");
+      await expect(page.locator("body")).toBeVisible();
+    });
+
+    test("[TC-AZ-925] Products filter handles Min price greater than Max price and negative values", { tag: ["@customer", "@boundary", "@tc-az-925"] }, async ({ page }) => {
+      const catalogPage = new CatalogPage(page);
+      await catalogPage.navigate({ minPrice: "5000", maxPrice: "100" });
+      await expect(page.locator("main").first()).toBeVisible();
+      await catalogPage.navigate({ minPrice: "-50", maxPrice: "1000" });
+      await expect(page.locator("main").first()).toBeVisible();
+    });
+  });
 });

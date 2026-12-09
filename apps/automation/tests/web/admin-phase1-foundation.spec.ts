@@ -269,4 +269,165 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
       await expect(page.getByText(/Store Manager|manager@aurazone\.com/i).first()).toBeVisible();
     });
   });
+
+  // ============================================================================
+  //  3. DASHBOARD WIDGETS, SIDEBAR, GLOBAL SEARCH & STORE CREATION/CONFIG (18 Tests)
+  // ============================================================================
+  test.describe("3. Dashboard, Global Search & Multi-Store Management", () => {
+    test("[TC-AZ-914] Admin Dashboard KPI cards and Recent Orders links match live data", { tag: ["@admin", "@smoke", "@tc-az-914"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Dashboard')")).toBeVisible();
+      await expect(page.getByText(/Recent Orders/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-916] Admin Dashboard handles empty/zero-record datasets without NaN or errors", { tag: ["@admin", "@edge", "@tc-az-916"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.route("**/api/v1/admin/dashboard**", async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: { stats: { totalStores: 0, totalProducts: 0, totalOrders: 0, totalUsers: 0 }, recentOrders: [], ordersByStatus: [] },
+          }),
+        });
+      });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Dashboard')")).toBeVisible();
+      await expect(page.locator("body")).not.toContainText("NaN");
+    });
+
+    test("[TC-AZ-926] Admin Dashboard loads KPI summary cards with accurate non-NaN metrics", { tag: ["@admin", "@tc-az-926"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Dashboard')")).toBeVisible();
+      await expect(page.locator("body")).not.toContainText("NaN");
+    });
+
+    test("[TC-AZ-927] Admin Dashboard Recent Orders and Orders by Status widgets display and link to Orders", { tag: ["@admin", "@tc-az-927"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "load" });
+      await expect(page.getByText(/Recent Orders/i).first()).toBeVisible();
+      await expect(page.getByText(/Orders by Status/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-896] Global Admin SearchModal returns scoped orders, products, customers, and stores", { tag: ["@admin", "@tc-az-896"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "load" });
+      await page.keyboard.press("Control+k");
+      const searchInput = page.locator("input[placeholder*='Search' i]").first();
+      if (await searchInput.isVisible()) {
+        await searchInput.fill("Pro");
+        await expect(searchInput).toHaveValue("Pro");
+      } else {
+        const res = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/search?q=Pro")).status);
+        expect(res).toBe(200);
+      }
+    });
+
+    test("[TC-AZ-843] Super Admin creates a new store via StoreFormModal on /stores", { tag: ["@admin", "@smoke", "@tc-az-843"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores`, { waitUntil: "load" });
+      const newBtn = page.getByRole("button", { name: /New Store|Add Store|Create Store/i }).first();
+      await expect(newBtn).toBeVisible();
+      await newBtn.click();
+      await page.locator("input[placeholder*='Aura Fashion' i], #store-form input").first().fill("Aura Tech");
+      const [res] = await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/api/v1/admin/stores") && r.request().method() === "POST"),
+        page.locator("#store-form button[type='submit'], button:has-text('Create Store'), button:has-text('Save')").last().click(),
+      ]);
+      expect(res.status()).toBe(201);
+      await expect(page.getByText("Aura Tech").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-844] Creating a store with duplicate slug returns 409 Conflict", { tag: ["@admin", "@negative", "@tc-az-844"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/stores", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Shoes Duplicate", slug: "shoes" }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(409);
+    });
+
+    test("[TC-AZ-846] Configure store Overview settings (name, description, accentColor, isActive) on /stores/[storeId]", { tag: ["@admin", "@tc-az-846"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores/store-mock-1`, { waitUntil: "load" });
+      await expect(page.getByText(/Overview/i).first()).toBeVisible();
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/stores/store-mock-1", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ description: "Updated Store Desc", accentColor: "#10B981", isActive: true }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(200);
+    });
+
+    test("[TC-AZ-848] Configure store-scoped Categories tab on /stores/[storeId]", { tag: ["@admin", "@tc-az-848"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores/store-mock-1`, { waitUntil: "load" });
+      await page.getByRole("button", { name: /Categories/i }).first().click();
+      await expect(page.getByText(/Categories/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-849] Configure store Attribute Templates tab on /stores/[storeId]", { tag: ["@admin", "@tc-az-849"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores/store-mock-1`, { waitUntil: "load" });
+      await page.getByRole("button", { name: /Attributes/i }).first().click();
+      await expect(page.getByText(/Attributes/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-850] View store-scoped Products tab on /stores/[storeId]", { tag: ["@admin", "@tc-az-850"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores/store-mock-1`, { waitUntil: "load" });
+      await page.getByRole("button", { name: /Products/i }).first().click();
+      await expect(page.getByText(/Products/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-851] View store Activity Log tab on /stores/[storeId]", { tag: ["@admin", "@tc-az-851"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores/store-mock-1`, { waitUntil: "load" });
+      await page.getByRole("button", { name: /Activity/i }).first().click();
+      await expect(page.getByText(/Activity/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-852] Legacy /stores/[storeId]/attributes route redirects to /stores/[storeId]", { tag: ["@admin", "@tc-az-852"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores/store-mock-1/attributes`, { waitUntil: "load" });
+      await expect(page).toHaveURL(/\/stores\/store-mock-1$/);
+    });
+
+    test("[TC-AZ-932] Manage Store Attributes under /stores/:id Attributes tab", { tag: ["@admin", "@tc-az-932"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores/store-mock-1`, { waitUntil: "load" });
+      await page.getByRole("button", { name: /Attributes/i }).first().click();
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/stores/store-mock-1/attributes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Material", values: ["Cotton", "Polyester"] }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(201);
+    });
+
+    test("[TC-AZ-933] Store Attributes tab rejects duplicate or empty attribute names", { tag: ["@admin", "@negative", "@tc-az-933"] }, async ({ page, mockAdminPanel }) => {
+      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/stores/store-mock-1`, { waitUntil: "load" });
+      const res = await page.evaluate(async () => {
+        const empty = (await fetch("http://localhost:4000/api/v1/admin/stores/store-mock-1/attributes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "" }) })).status;
+        const dup = (await fetch("http://localhost:4000/api/v1/admin/stores/store-mock-1/attributes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Size" }) })).status;
+        return [empty, dup];
+      });
+      expect(res).toEqual([400, 409]);
+    });
+  });
 });

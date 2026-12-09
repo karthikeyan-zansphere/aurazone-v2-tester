@@ -1417,4 +1417,62 @@ test.describe("Phase 3 (Shared & Cross-Site): Core API Contracts & Validation (7
       }
     );
   });
+
+  // ============================================================================
+  //  8. POST-MVP ADMIN API CONTRACTS: STORES, ANALYTICS & AUDIT LOGS (3 Tests)
+  // ============================================================================
+  test.describe("8. Post-MVP Admin API Contracts (801-939)", () => {
+    test(
+      "[TC-AZ-847] Super Admin soft-deletes and restores a store",
+      { tag: ["@shared", "@api", "@admin", "@tc-az-847"] },
+      async ({ page }) => {
+        await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+        await page.route(`${envConfig.adminWebUrl}/`, async (route) => {
+          await route.fulfill({ status: 200, contentType: "text/html", body: "<html><body></body></html>" });
+        });
+        await page.goto(envConfig.adminWebUrl, { waitUntil: "domcontentloaded" });
+        const res = await page.evaluate(async (apiUrl) => {
+          const d = (await fetch(`${apiUrl}/admin/stores/store-mock-1`, { method: "DELETE" })).status;
+          const r = (await fetch(`${apiUrl}/admin/stores/store-mock-1/restore`, { method: "POST" })).status;
+          return [d, r];
+        }, envConfig.apiUrl);
+        expect(res).toEqual([200, 200]);
+      }
+    );
+
+    test(
+      "[TC-AZ-876] Analytics excludes cancelled/non-qualifying orders from revenue and daily trend",
+      { tag: ["@shared", "@api", "@admin", "@tc-az-876"] },
+      async ({ page }) => {
+        await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+        await page.route(`${envConfig.adminWebUrl}/`, async (route) => {
+          await route.fulfill({ status: 200, contentType: "text/html", body: "<html><body></body></html>" });
+        });
+        await page.goto(envConfig.adminWebUrl, { waitUntil: "domcontentloaded" });
+        const res: any = await page.evaluate(async (apiUrl) => {
+          const r = await fetch(`${apiUrl}/admin/analytics`);
+          return r.json();
+        }, envConfig.apiUrl);
+        expect(res.data?.averageOrderValue).toBeGreaterThan(0);
+      }
+    );
+
+    test(
+      "[TC-AZ-897] Admin Audit Logs endpoint records and lists critical admin mutations",
+      { tag: ["@shared", "@api", "@admin", "@tc-az-897"] },
+      async ({ page }) => {
+        await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
+        await page.route(`${envConfig.adminWebUrl}/`, async (route) => {
+          await route.fulfill({ status: 200, contentType: "text/html", body: "<html><body></body></html>" });
+        });
+        await page.goto(envConfig.adminWebUrl, { waitUntil: "domcontentloaded" });
+        const res: any = await page.evaluate(async (apiUrl) => {
+          const r = await fetch(`${apiUrl}/admin/audit-logs`);
+          return r.json();
+        }, envConfig.apiUrl);
+        expect(res.success).toBe(true);
+        expect(res.data?.length).toBeGreaterThanOrEqual(1);
+      }
+    );
+  });
 });

@@ -304,4 +304,107 @@ test.describe("Phase 3 (Admin): Order Management & Fulfillment Workflows", () =>
     await ordersPage.navigate();
     await expect(ordersPage.orderRows.filter({ hasText: "AZ-2026-MOCK-001" }).first()).toBeVisible();
   });
+
+  // ============================================================================
+  //  2. ORDERS WIDGET, SHIPMENTS & PAYMENTS/REFUNDS (12 Tests)
+  // ============================================================================
+  test.describe("2. Shipments, Payments & Refunds", () => {
+    test("[TC-AZ-915] Orders by Status widget reflects live order status transitions", { tag: ["@admin", "@tc-az-915"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "load" });
+      await expect(page.getByText(/Orders by Status/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-867] Admin lists shipments on /shipments", { tag: ["@admin", "@smoke", "@tc-az-867"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/shipments`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Shipments')")).toBeVisible();
+    });
+
+    test("[TC-AZ-868] Admin creates a new shipment for an order with carrier and tracking number", { tag: ["@admin", "@tc-az-868"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/shipments`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/shipments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: "order-mock-1", carrier: "DHL", trackingNumber: "DHL123456" }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(201);
+    });
+
+    test("[TC-AZ-936] Admin Create Shipment rejects cancelled or unpaid orders", { tag: ["@admin", "@negative", "@tc-az-936"] }, async ({ page }) => {
+      sharedState.orders[0].status = "CANCELLED";
+      await page.goto(`${envConfig.adminWebUrl}/shipments`, { waitUntil: "load" });
+      const status = await page.evaluate(async (oid) => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/shipments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: oid, carrier: "DHL", trackingNumber: "DHL999" }),
+        });
+        return r.status;
+      }, sharedState.orders[0].id);
+      expect(status).toBe(400);
+    });
+
+    test("[TC-AZ-863] Admin views payment transactions list on /payments", { tag: ["@admin", "@smoke", "@tc-az-863"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/payments`, { waitUntil: "load" });
+      await expect(page.locator("h1:has-text('Payments & Gateway Transactions')")).toBeVisible();
+    });
+
+    test("[TC-AZ-864] Admin issues full refund on a captured payment", { tag: ["@admin", "@tc-az-864"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/payments`, { waitUntil: "load" });
+      const res: any = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/payments/pay-mock-1/refund", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "Customer requested full refund" }),
+        });
+        return { status: r.status, data: await r.json() };
+      });
+      expect(res.status).toBe(200);
+      expect(res.data?.data?.status).toBe("REFUNDED");
+    });
+
+    test("[TC-AZ-865] Admin issues partial refund within captured amount", { tag: ["@admin", "@tc-az-865"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/payments`, { waitUntil: "load" });
+      const res: any = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/payments/pay-mock-1/refund", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: 500, reason: "Partial adjustment" }),
+        });
+        return { status: r.status, data: await r.json() };
+      });
+      expect(res.status).toBe(200);
+      expect(res.data?.data?.status).toBe("PARTIALLY_REFUNDED");
+    });
+
+    test("[TC-AZ-866] Refund exceeding captured amount or on already-refunded payment is rejected", { tag: ["@admin", "@boundary", "@tc-az-866"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/payments`, { waitUntil: "load" });
+      const status = await page.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/payments/pay-mock-1/refund", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: 999999 }),
+        });
+        return r.status;
+      });
+      expect(status).toBe(400);
+    });
+
+    test("[TC-AZ-928] Search and inspect Payments & Gateway Transactions table by order #, payment ID, or email", { tag: ["@admin", "@tc-az-928"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/payments`, { waitUntil: "load" });
+      const res: any = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/payments?q=pay_rzp_mock_1")).json());
+      expect(res.data?.length).toBeGreaterThanOrEqual(1);
+    });
+
+    test("[TC-AZ-929] Prevent duplicate or over-amount refund on already refunded gateway transaction", { tag: ["@admin", "@negative", "@tc-az-929"] }, async ({ page }) => {
+      await page.goto(`${envConfig.adminWebUrl}/payments`, { waitUntil: "load" });
+      const res = await page.evaluate(async () => {
+        await fetch("http://localhost:4000/api/v1/admin/payments/pay-mock-1/refund", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: "Full" }) });
+        return (await fetch("http://localhost:4000/api/v1/admin/payments/pay-mock-1/refund", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: "Duplicate" }) })).status;
+      });
+      expect(res).toBe(409);
+    });
+  });
 });

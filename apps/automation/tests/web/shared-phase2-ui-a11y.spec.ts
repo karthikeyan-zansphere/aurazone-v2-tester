@@ -619,5 +619,14 @@ test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19
       const cls = await page.evaluate(() => (globalThis as any).__cls || 0);
       expect(cls).toBeLessThan(0.1);
     });
+
+    test("[TC-AZ-917] Admin Sidebar Collapse toggle preserves access and keyboard navigation", { tag: ["@shared", "@admin", "@a11y", "@tc-az-917"] }, async ({ page }) => {
+      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN" });
+      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "load" });
+      const collapseBtn = page.locator("button[title='Collapse sidebar'], button[title='Expand sidebar']").first();
+      await expect(collapseBtn).toBeVisible();
+      await collapseBtn.click();
+      await expect(page.locator("aside a[href*='/orders']").first()).toBeVisible();
+    });
   });
 });

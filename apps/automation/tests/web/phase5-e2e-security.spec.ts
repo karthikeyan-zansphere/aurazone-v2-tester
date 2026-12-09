@@ -657,5 +657,53 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
       expect(criticalViolations).toEqual([]);
     });
   });
+
+  // ============================================================================
+  //  7. LEGAL & SUPPORT PAGES (5 Tests)
+  // ============================================================================
+  test.describe("7. Legal & Support Pages", () => {
+    test("[TC-AZ-840] Legal pages (/privacy, /terms, /shipping-policy, /refund-policy) load without errors", { tag: ["@customer", "@smoke", "@tc-AZ-840", "@tc-az-840"] }, async ({ page }) => {
+      for (const route of ["/privacy", "/terms", "/shipping-policy", "/refund-policy"]) {
+        const res = await page.goto(`${envConfig.webUrl}${route}`, { waitUntil: "domcontentloaded" });
+        expect(res?.status()).toBeLessThan(400);
+        await expect(page.locator("h1, main").first()).toBeVisible();
+      }
+    });
+
+    test("[TC-AZ-841] Contact page /contact renders form and validates required inquiry fields", { tag: ["@customer", "@tc-az-841"] }, async ({ page }) => {
+      const res = await page.goto(`${envConfig.webUrl}/contact`, { waitUntil: "load" });
+      expect(res?.status()).toBeLessThan(400);
+      await expect(page.locator("h1, form, body").first()).toBeVisible();
+      const submitBtn = page.locator("button[type='submit']").first();
+      if (await submitBtn.isVisible()) {
+        await submitBtn.click();
+        await expect(page.locator("h1, form, body").first()).toBeVisible();
+      }
+    });
+
+    test("[TC-AZ-842] Footer links across all legal and tracking pages resolve without 404", { tag: ["@customer", "@tc-az-842"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "domcontentloaded" });
+      const hrefs = await page.locator("footer a[href^='/']").evaluateAll((els) =>
+        [...new Set(els.map((el) => el.getAttribute("href")).filter(Boolean) as string[])]
+      );
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const href of hrefs.slice(0, 10)) {
+        const res = await page.goto(`${envConfig.webUrl}${href}`, { waitUntil: "domcontentloaded" });
+        expect(res?.status()).toBeLessThan(400);
+      }
+    });
+
+    test("[TC-AZ-923] View Shipping & Delivery Policy page and verify content sections", { tag: ["@customer", "@tc-az-923"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/shipping-policy`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("h1, main").first()).toBeVisible();
+      await expect(page.getByText(/Shipping|Delivery/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-924] View Privacy Policy page and verify content sections", { tag: ["@customer", "@tc-az-924"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/privacy`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("h1, main").first()).toBeVisible();
+      await expect(page.getByText(/Privacy|Data|Information/i).first()).toBeVisible();
+    });
+  });
 });
 

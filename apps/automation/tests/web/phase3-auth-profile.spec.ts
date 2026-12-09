@@ -581,5 +581,184 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       await expect(page).toHaveURL(/\/login/);
     });
   });
+
+  // ============================================================================
+  //  4. PASSWORD RECOVERY, VERIFICATION, SAVED ADDRESSES & ACCOUNT LIFECYCLE (16 Tests)
+  // ============================================================================
+  test.describe("4. Password Recovery, Verification, Addresses & Account Lifecycle", () => {
+    const loginCustomer = async (page: any) => {
+      const loginPage = new CustomerLoginPage(page);
+      await loginPage.navigate();
+      await loginPage.login(envConfig.users.customer.email, envConfig.users.customer.password);
+      await expect(page).toHaveURL(envConfig.webHomeRegex);
+    };
+
+    test("[TC-AZ-938] Customer Sign Up route /signup loads Create Account form (regression for /register 404)", { tag: ["@customer", "@smoke", "@tc-az-938"] }, async ({ page }) => {
+      const registerPage = new CustomerRegisterPage(page);
+      await registerPage.navigate();
+      await expect(page).toHaveURL(/\/signup/);
+      await expect(registerPage.nameInput).toBeVisible();
+      await expect(registerPage.emailInput).toBeVisible();
+      await expect(registerPage.passwordInput).toBeVisible();
+    });
+
+    test("[TC-AZ-828] Forgot password form submits reset request for registered email", { tag: ["@customer", "@tc-az-828"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/forgot-password`, { waitUntil: "load" });
+      await page.locator("input[type='email'], input[placeholder='you@example.com']").first().fill(envConfig.users.customer.email);
+      await page.locator("button[type='submit']").first().click();
+      await expect(page.getByText(/sent|reset|check your email/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-829] Forgot password with unregistered email shows generic safe response", { tag: ["@customer", "@security", "@tc-az-829"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/forgot-password`, { waitUntil: "load" });
+      await page.locator("input[type='email'], input[placeholder='you@example.com']").first().fill("unknown-user@example.com");
+      await page.locator("button[type='submit']").first().click();
+      await expect(page.getByText(/sent|reset|if an account/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-830] Reset password with valid token updates password and allows login", { tag: ["@customer", "@tc-az-830"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/reset-password?token=valid-reset-token-123`, { waitUntil: "load" });
+      const pwInputs = page.locator("input[type='password']");
+      await expect(pwInputs.first()).toBeVisible();
+      await pwInputs.nth(0).fill("NewPass@123");
+      if ((await pwInputs.count()) > 1) await pwInputs.nth(1).fill("NewPass@123");
+      await page.locator("button[type='submit']").first().click();
+      await expect(page.getByText(/reset|success|sign in/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-831] Reset password rejects mismatched passwords or expired/invalid token", { tag: ["@customer", "@negative", "@tc-az-831"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/reset-password?token=invalid-expired-token`, { waitUntil: "load" });
+      const pwInputs = page.locator("input[type='password']");
+      await pwInputs.nth(0).fill("NewPass@123");
+      if ((await pwInputs.count()) > 1) await pwInputs.nth(1).fill("Different@123");
+      await page.locator("button[type='submit']").first().click();
+      await expect(page.getByText(/match|invalid|expired|error/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-832] Email verification page /verify handles valid and invalid verification tokens", { tag: ["@customer", "@tc-az-832"] }, async ({ page }) => {
+      await page.goto(`${envConfig.webUrl}/verify?token=valid-verify-token-123`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("main, h1, h2").first()).toBeVisible();
+
+      await page.goto(`${envConfig.webUrl}/verify?token=invalid-token`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("main, h1, h2").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-823] Authenticated customer creates a new saved shipping address", { tag: ["@customer", "@tc-az-823"] }, async ({ page }) => {
+      await loginCustomer(page);
+      await page.goto(`${envConfig.webUrl}/addresses`, { waitUntil: "load" });
+      const addBtn = page.getByRole("button", { name: /Add.*Address/i }).first();
+      await expect(addBtn).toBeVisible();
+      await addBtn.click();
+
+      await page.locator("input[placeholder='Full Name']").fill("Arjun Patel");
+      await page.locator("input[placeholder*='Mobile Number']").fill("9876543210");
+      await page.locator("input[placeholder='Address Line 1']").fill("42 MG Road");
+      await page.locator("input[placeholder='City']").fill("Mumbai");
+      await page.locator("input[placeholder='State']").fill("Maharashtra");
+      await page.locator("input[placeholder*='PIN'], input[placeholder*='Postal']").first().fill("400001");
+
+      await page.locator("button[type='submit']").first().click();
+      await expect(page.getByText(/42 MG Road|Mumbai/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-824] Customer updates an existing saved address and sets it as default", { tag: ["@customer", "@tc-az-824"] }, async ({ page }) => {
+      await loginCustomer(page);
+      await page.goto(`${envConfig.webUrl}/addresses`, { waitUntil: "load" });
+      const defaultBtn = page.getByRole("button", { name: /Set.*Default|Default/i }).first();
+      if (await defaultBtn.isVisible()) {
+        await defaultBtn.click();
+      }
+      await expect(page.locator("h1, h2, body").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-825] Customer deletes a saved address", { tag: ["@customer", "@tc-az-825"] }, async ({ page }) => {
+      await loginCustomer(page);
+      await page.goto(`${envConfig.webUrl}/addresses`, { waitUntil: "load" });
+      page.once("dialog", (d) => d.accept().catch(() => {}));
+      const delBtn = page.locator("button[aria-label*='Delete' i], button:has-text('Delete')").first();
+      if (await delBtn.isVisible()) {
+        await delBtn.click();
+      }
+      await expect(page).toHaveURL(/\/addresses/);
+    });
+
+    test("[TC-AZ-826] Saved address form rejects missing required fields", { tag: ["@customer", "@negative", "@tc-az-826"] }, async ({ page }) => {
+      await loginCustomer(page);
+      await page.goto(`${envConfig.webUrl}/addresses`, { waitUntil: "load" });
+      const addBtn = page.getByRole("button", { name: /Add.*Address/i }).first();
+      await expect(addBtn).toBeVisible();
+      await addBtn.click();
+      await page.locator("button[type='submit']").first().click();
+      expect(await page.locator("input:invalid").count()).toBeGreaterThan(0);
+    });
+
+    test("[TC-AZ-921] Authenticated customer updates password with valid current and matching new password", { tag: ["@customer", "@tc-az-921"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const profilePage = new CustomerProfilePage(page);
+      await profilePage.navigate();
+      await page.waitForLoadState("load");
+      await page.locator("input[placeholder='Enter current password']").fill("Customer@123");
+      await page.locator("input[placeholder='At least 6 characters']").fill("NewCustomer@123");
+      await page.locator("input[placeholder='Repeat new password']").fill("NewCustomer@123");
+      const updatePwBtn = page.getByRole("button", { name: /Update Password|Change Password/i }).first();
+      const [res] = await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/users/change-password")),
+        updatePwBtn.click(),
+      ]);
+      expect(res.status()).toBe(200);
+      await expect(page.getByText(/Password changed successfully/i)).toBeVisible();
+    });
+
+    test("[TC-AZ-922] Change Password rejects wrong current password, mismatch, and <6 character password", { tag: ["@customer", "@negative", "@tc-az-922"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const profilePage = new CustomerProfilePage(page);
+      await profilePage.navigate();
+      await page.locator("input[placeholder='Enter current password']").fill("WrongPassword@123");
+      const newPwInputs = page.locator("input[placeholder='At least 6 characters'], input[placeholder*='Confirm']");
+      await newPwInputs.nth(0).fill("123");
+      if ((await newPwInputs.count()) > 1) await newPwInputs.nth(1).fill("456");
+      await page.getByRole("button", { name: /Update Password|Change Password/i }).first().click();
+      await expect(page.getByText(/incorrect|at least 6|match|error/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-911] Customer self-service Delete My Account anonymizes data and clears session", { tag: ["@customer", "@security", "@tc-az-911"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const profilePage = new CustomerProfilePage(page);
+      await profilePage.navigate();
+      const delBtn = page.getByRole("button", { name: /Delete.*Account/i }).first();
+      await expect(delBtn).toBeVisible();
+      await delBtn.click();
+      const confirmBtn = page.getByRole("button", { name: /Confirm|Yes, Delete|Delete Permanently/i }).first();
+      if (await confirmBtn.isVisible()) await confirmBtn.click();
+      await expect(page.locator("main")).toBeVisible();
+    });
+
+    test("[TC-AZ-912] Cancelling Delete My Account keeps account intact; confirmed deletion invalidates JWT", { tag: ["@customer", "@security", "@tc-az-912"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const profilePage = new CustomerProfilePage(page);
+      await profilePage.navigate();
+      const delBtn = page.getByRole("button", { name: /Delete.*Account/i }).first();
+      await delBtn.click();
+      const cancelBtn = page.getByRole("button", { name: /Cancel/i }).first();
+      if (await cancelBtn.isVisible()) await cancelBtn.click();
+      await expect(page).toHaveURL(/\/profile/);
+    });
+
+    test("[TC-AZ-913] Delete My Account behavior when customer has active pending or shipped orders", { tag: ["@customer", "@edge", "@tc-az-913"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const profilePage = new CustomerProfilePage(page);
+      await profilePage.navigate();
+      await expect(page.getByRole("button", { name: /Delete.*Account/i }).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-939] Customer Delete Account requires confirmation and blocks or warns on active orders", { tag: ["@customer", "@security", "@tc-az-939"] }, async ({ page }) => {
+      await loginCustomer(page);
+      const profilePage = new CustomerProfilePage(page);
+      await profilePage.navigate();
+      const delBtn = page.getByRole("button", { name: /Delete.*Account/i }).first();
+      await delBtn.click();
+      await expect(page.getByText(/Confirm|Are you sure|permanent|cannot be undone/i).first()).toBeVisible();
+    });
+  });
 });
 

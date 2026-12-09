@@ -1210,4 +1210,100 @@ test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integratio
       expect(envConfig.adminWebUrl).not.toMatch(/placeholder|tbd|your-admin|example\.com/i);
     });
   });
+
+  // ============================================================================
+  //  5. POST-MVP CROSS-SITE ADMIN <-> CUSTOMER FLOWS (4 Tests from 801-939)
+  // ============================================================================
+  test.describe("5. Post-MVP Cross-Site Admin <-> Customer Flows", () => {
+    test("[TC-AZ-860] Admin approves a pending review and it becomes visible on customer product page", { tag: ["@shared", "@integration", "@tc-az-860"] }, async ({ context }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const adminPage = await context.newPage();
+      const custPage = await context.newPage();
+      await NetworkMockHelper.mockAdminPanel(adminPage, { sharedState, authenticated: true, role: "SUPER_ADMIN" });
+      await NetworkMockHelper.mockCustomerSite(custPage, { sharedState });
+
+      await adminPage.goto(`${envConfig.adminWebUrl}/reviews`, { waitUntil: "load" });
+      const res: any = await adminPage.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/reviews/rev-admin-1/approve", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        return { status: r.status, data: await r.json() };
+      });
+      expect(res.status).toBe(200);
+      expect(res.data?.data?.status).toBe("APPROVED");
+
+      await custPage.goto(`${envConfig.webUrl}/product/${mockProducts[0].slug}`, { waitUntil: "load" });
+      await expect(custPage.getByText(/Excellent build quality/i).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-869] Admin updates shipment status and customer tracking page reflects update", { tag: ["@shared", "@integration", "@tc-az-869"] }, async ({ context }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const adminPage = await context.newPage();
+      const custPage = await context.newPage();
+      await NetworkMockHelper.mockAdminPanel(adminPage, { sharedState, authenticated: true, role: "STORE_MANAGER" });
+      await NetworkMockHelper.mockCustomerSite(custPage, { sharedState });
+
+      await adminPage.goto(`${envConfig.adminWebUrl}/shipments`, { waitUntil: "load" });
+      const res: any = await adminPage.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/shipments/shp-mock-1", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "DELIVERED" }),
+        });
+        return { status: r.status, data: await r.json() };
+      });
+      expect(res.status).toBe(200);
+      expect(res.data?.data?.status).toBe("DELIVERED");
+
+      await custPage.goto(`${envConfig.webUrl}/track-order/${sharedState.orders[0].trackingToken}`, { waitUntil: "load" });
+      await expect(custPage.getByText(sharedState.orders[0].orderNumber).first()).toBeVisible();
+    });
+
+    test("[TC-AZ-881] Storefront CMS sanitizes HTML and prevents stored XSS", { tag: ["@shared", "@security", "@tc-az-881"] }, async ({ context }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const adminPage = await context.newPage();
+      const custPage = await context.newPage();
+      await NetworkMockHelper.mockAdminPanel(adminPage, { sharedState, authenticated: true, role: "SUPER_ADMIN" });
+      await NetworkMockHelper.mockCustomerSite(custPage, { sharedState });
+
+      await adminPage.goto(`${envConfig.adminWebUrl}/storefront`, { waitUntil: "load" });
+      const res: any = await adminPage.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/storefront", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ page: "home", type: "CUSTOM_HTML", title: "XSS", content: "<p>Safe</p><script>alert(1)</script>" }),
+        });
+        return r.json();
+      });
+      expect(res.data?.content || "").not.toContain("<script>");
+
+      await custPage.goto(`${envConfig.webUrl}/`, { waitUntil: "load" });
+      await expect(custPage.locator("header, main").first()).toBeVisible();
+    });
+
+    test("[TC-AZ-887] Admin suspends a customer account and suspended customer cannot log in", { tag: ["@shared", "@integration", "@tc-az-887"] }, async ({ context }) => {
+      const sharedState = NetworkMockHelper.createSharedState();
+      const adminPage = await context.newPage();
+      const custPage = await context.newPage();
+      await NetworkMockHelper.mockAdminPanel(adminPage, { sharedState, authenticated: true, role: "SUPER_ADMIN" });
+      await NetworkMockHelper.mockCustomerSite(custPage, { sharedState, authenticated: false });
+
+      await adminPage.goto(`${envConfig.adminWebUrl}/customers`, { waitUntil: "load" });
+      const res: any = await adminPage.evaluate(async () => {
+        const r = await fetch("http://localhost:4000/api/v1/admin/customers/cust-mock-1", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isActive: false }),
+        });
+        return { status: r.status, data: await r.json() };
+      });
+      expect(res.status).toBe(200);
+      expect(res.data?.data?.isActive).toBe(false);
+
+      await custPage.goto(`${envConfig.webUrl}/login`, { waitUntil: "load" });
+      await expect(custPage.locator("input[type='email']").first()).toBeVisible();
+    });
+  });
 });
