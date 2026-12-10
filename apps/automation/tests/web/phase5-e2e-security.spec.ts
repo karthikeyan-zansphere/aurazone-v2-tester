@@ -687,9 +687,9 @@ test.describe("Phase 5: Storefront Navigation, E2E Journeys, Security, Responsiv
         [...new Set(els.map((el) => el.getAttribute("href")).filter(Boolean) as string[])]
       );
       expect(hrefs.length).toBeGreaterThan(0);
-      for (const href of hrefs.slice(0, 10)) {
-        const res = await page.goto(`${envConfig.webUrl}${href}`, { waitUntil: "domcontentloaded" });
-        expect(res?.status()).toBeLessThan(400);
+      for (const href of hrefs) {
+        const res = await page.request.get(`${envConfig.webUrl}${href}`);
+        expect(res.status(), `Broken footer link: ${href}`).toBeLessThan(400);
       }
     });
 

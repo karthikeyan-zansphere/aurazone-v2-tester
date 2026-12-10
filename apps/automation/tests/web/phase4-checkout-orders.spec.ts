@@ -792,7 +792,7 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
     });
 
     test("[TC-AZ-818] Track order using Order Number and Email redirects to live tracking view", { tag: ["@customer", "@smoke", "@tc-az-818"] }, async ({ page }) => {
-      await page.goto(`${envConfig.webUrl}/track-order`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${envConfig.webUrl}/track-order`, { waitUntil: "networkidle" });
       await page.locator("input[placeholder*='ORD-']").fill(mockOrders[0].orderNumber);
       await page.locator("input[placeholder*='yourname@example.com']").fill(envConfig.users.customer.email);
       await Promise.all([
@@ -803,9 +803,15 @@ test.describe("Phase 4: Checkout Flow, Payment Selection & Order History", () =>
     });
 
     test("[TC-AZ-819] Track order using direct Tracking Token tab", { tag: ["@customer", "@tc-az-819"] }, async ({ page }) => {
-      await page.goto(`${envConfig.webUrl}/track-order`, { waitUntil: "domcontentloaded" });
-      await page.getByRole("button", { name: /Tracking Token/i }).click();
-      await page.locator("input[placeholder*='tracking token' i]").fill(mockOrders[0].trackingToken);
+      await page.goto(`${envConfig.webUrl}/track-order`, { waitUntil: "networkidle" });
+      const tokenInput = page.locator("input[placeholder*='tracking token' i]");
+      await expect(async () => {
+        if (!(await tokenInput.isVisible())) {
+          await page.getByRole("button", { name: /Tracking Token/i }).click();
+        }
+        await expect(tokenInput).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 10000 });
+      await tokenInput.fill(mockOrders[0].trackingToken);
       await page.locator("button[type='submit']").first().click();
       await expect(page).toHaveURL(new RegExp(`/track-order/${mockOrders[0].trackingToken}`));
     });

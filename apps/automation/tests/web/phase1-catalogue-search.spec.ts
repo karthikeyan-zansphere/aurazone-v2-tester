@@ -591,27 +591,27 @@ test.describe("Phase 1: Customer Storefront Foundation, Catalogue & Search", () 
     });
 
     test("[TC-AZ-918] Open Global Command-K Search modal with keyboard shortcut and search product", { tag: ["@customer", "@tc-az-918"] }, async ({ page }) => {
-      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "load" });
-      await page.keyboard.press("Control+k");
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "networkidle" });
       const searchInput = page.locator("input[placeholder*='Search products'], input[type='search']").first();
-      if (!(await searchInput.isVisible())) {
-        const trigger = page.locator("button[aria-label*='Search' i], button:has-text('Search')").first();
-        if (await trigger.isVisible()) await trigger.click();
-      }
-      await expect(searchInput).toBeVisible();
+      await expect(async () => {
+        if (!(await searchInput.isVisible())) {
+          await page.keyboard.press("Control+k");
+        }
+        await expect(searchInput).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 10000 });
       await searchInput.fill("Wireless");
       await expect(searchInput).toHaveValue("Wireless");
     });
 
     test("[TC-AZ-919] Global Command-K Search handles special characters and empty results gracefully", { tag: ["@customer", "@security", "@tc-az-919"] }, async ({ page }) => {
-      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "load" });
-      await page.keyboard.press("Control+k");
+      await page.goto(`${envConfig.webUrl}/`, { waitUntil: "networkidle" });
       const searchInput = page.locator("input[placeholder*='Search products'], input[type='search']").first();
-      if (!(await searchInput.isVisible())) {
-        const trigger = page.locator("button[aria-label*='Search' i], button:has-text('Search')").first();
-        if (await trigger.isVisible()) await trigger.click();
-      }
-      await expect(searchInput).toBeVisible();
+      await expect(async () => {
+        if (!(await searchInput.isVisible())) {
+          await page.keyboard.press("Control+k");
+        }
+        await expect(searchInput).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 10000 });
       await searchInput.fill("<script>alert(1)</script>@@##");
       await expect(page.locator("body")).toBeVisible();
     });
