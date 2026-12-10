@@ -811,9 +811,8 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await pdp.navigateToProduct(mockProducts[0].slug);
       await page.waitForLoadState("load");
       await pdp.addToCartBtn.click();
-      const drawer = page.locator("[data-testid='cart-drawer']");
-      await expect(drawer).toBeVisible();
-      await expect(drawer.getByRole("button", { name: /Proceed to Checkout|Checkout/i }).first()).toBeVisible();
+      const checkoutBtn = page.getByRole("button", { name: /Proceed to Checkout|Checkout/i }).first();
+      await expect(checkoutBtn).toBeVisible();
     });
 
     test("[TC-AZ-920] Open and close Size Chart modal on Product Detail page", { tag: ["@customer", "@tc-az-920"] }, async ({ page }) => {
@@ -889,16 +888,17 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       }
     });
 
-    test("[TC-AZ-905] Move item from Saved for Later to active shopping cart", { tag: ["@customer", "@tc-az-905"] }, async ({ page }) => {
+    test("[TC-AZ-905] Move item from Saved for Later to active shopping cart", { tag: ["@customer", "@tc-az-905"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: true });
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       const saveLaterBtn = page.getByRole("button", { name: /Save for later/i }).first();
-      if (await saveLaterBtn.isVisible()) {
-        await saveLaterBtn.click();
-        await expect(page.getByText(/Saved for Later/i).first()).toBeVisible();
-        const moveBackBtn = page.getByRole("button", { name: /Move to Cart/i }).first();
-        if (await moveBackBtn.isVisible()) await moveBackBtn.click();
-      }
+      await expect(saveLaterBtn).toBeVisible();
+      await saveLaterBtn.click();
+      await expect(page.getByText(/Saved for Later/i).first()).toBeVisible();
+      const moveBackBtn = page.getByRole("button", { name: /Move to Cart/i }).first();
+      await expect(moveBackBtn).toBeVisible();
+      await moveBackBtn.click();
       await expect(page).toHaveURL(/\/cart/);
     });
 
@@ -908,7 +908,8 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await expect(page.locator("main").first()).toBeVisible();
     });
 
-    test("[TC-AZ-907] Saved for Later persists across reload and prevents duplicate entries", { tag: ["@customer", "@tc-az-907"] }, async ({ page }) => {
+    test("[TC-AZ-907] Saved for Later persists across reload and prevents duplicate entries", { tag: ["@customer", "@tc-az-907"] }, async ({ page, mockCustomerSite }) => {
+      await mockCustomerSite({ authenticated: true });
       const cartPage = new CartPage(page);
       await cartPage.navigate();
       const saveLaterBtn = page.getByRole("button", { name: /Save for later/i }).first();

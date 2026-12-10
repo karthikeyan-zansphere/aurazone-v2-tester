@@ -31,7 +31,7 @@ export class CatalogPage extends BasePage {
     this.productCards = page.locator("[data-testid='product-card'], a[href*='/product/']").filter({ hasText: /₹|\$|[A-Za-z]/ });
     this.productLinks = page.locator("a[href*='/product/']");
     this.productTitles = page.locator("a[href*='/product/'] h3, [data-testid='product-name']");
-    this.productPrices = page.locator("a[href*='/product/'] span:has-text('₹'), [data-testid='product-price']");
+    this.productPrices = page.locator("[data-testid='product-price']").or(page.locator("span:text-matches('^₹\\\\s*[0-9]')"));
     this.productImages = page.locator("a[href*='/product/'] img");
 
     this.searchInput = page.locator("input[placeholder*='Search by name'], [data-testid='search-input']");
@@ -70,10 +70,9 @@ export class CatalogPage extends BasePage {
   public async clearSearch(): Promise<void> {
     if (await this.searchClearBtn.isVisible().catch(() => false)) {
       await this.searchClearBtn.click();
-    } else {
-      await this.searchInput.fill("");
-      await this.searchInput.press("Enter");
     }
+    await this.searchInput.fill("");
+    await this.searchInput.press("Enter");
   }
 
   public async selectFirstProduct(): Promise<void> {

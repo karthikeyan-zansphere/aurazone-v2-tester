@@ -29,10 +29,18 @@ export class CheckoutPage extends BasePage {
     this.postalCodeInput = page.locator("[data-testid='checkout-postal-input'], input[placeholder*='PIN']");
     this.paymentMethodCOD = page.locator("[data-testid='payment-method-cod'], button:has-text('Cash on Delivery')");
     this.paymentMethodRazorpay = page.locator("[data-testid='payment-method-razorpay'], button:has-text('Online Payment')");
-    this.placeOrderBtn = page.locator("[data-testid='checkout-place-order-btn'], button:has-text('Place Order')");
-    this.emptyCartMessage = page.locator("[data-testid='empty-cart-msg']");
-    this.subtotalText = page.locator("[data-testid='checkout-subtotal']");
-    this.totalText = page.locator("[data-testid='checkout-total']");
+    this.placeOrderBtn = page.locator(
+      "[data-testid='checkout-place-order-btn'], button:has-text('Place Order'), button:has-text('Update Cart to Continue'), button:has-text('Processing...')"
+    );
+    this.emptyCartMessage = page.locator("[data-testid='empty-cart-msg']").or(page.getByText(/Your cart is empty/i)).first();
+    this.subtotalText = page
+      .locator("[data-testid='checkout-subtotal']")
+      .or(page.locator("div.flex.justify-between").filter({ has: page.getByText("Subtotal", { exact: true }) }).locator("span").last())
+      .first();
+    this.totalText = page
+      .locator("[data-testid='checkout-total']")
+      .or(page.locator("div.flex.justify-between").filter({ has: page.getByText("Total", { exact: true }) }).locator("span").last())
+      .first();
   }
 
   public override async navigate(): Promise<void> {
@@ -41,7 +49,23 @@ export class CheckoutPage extends BasePage {
   }
 
   public getFieldError(field: string): Locator {
-    return this.page.locator(`[data-testid='error-${field}']`);
+    return this.page
+      .locator(`[data-testid='error-${field}']`)
+      .or(this.page.getByText(/Please enter a valid|is required|must be|invalid|cannot be empty/i).first());
+  }
+
+  public async openAddressForm(): Promise<void> {
+    const addNewBtn = this.page.locator("button:has-text('+ Add New'), button:has-text('Add New')").first();
+    await this.page.waitForLoadState("load");
+    await this.nameInput.or(addNewBtn).waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
+    const deadline = Date.now() + 10000;
+    while (!(await this.nameInput.isVisible().catch(() => false)) && Date.now() < deadline) {
+      if (await addNewBtn.isVisible().catch(() => false)) {
+        await addNewBtn.click();
+      }
+      await this.page.waitForTimeout(250);
+    }
+    await this.nameInput.waitFor({ state: "visible", timeout: 8000 });
   }
 
   public async selectExistingAddress(index: number = 0): Promise<void> {

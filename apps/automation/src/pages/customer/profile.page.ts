@@ -11,17 +11,17 @@ export class CustomerProfilePage extends BasePage {
 
   constructor(page: Page) {
     super(page, "/profile");
-    this.nameInput = page.locator("[data-testid='profile-name-input']");
-    this.emailInput = page.locator("[data-testid='profile-email-input']");
-    this.phoneInput = page.locator("[data-testid='profile-phone-input']");
-    this.saveBtn = page.locator("[data-testid='profile-save-btn']");
-    this.successBanner = page.locator("[data-testid='profile-success-msg']");
-    this.errorBanner = page.locator("[data-testid='profile-error-msg']");
+    this.nameInput = page.locator("[data-testid='profile-name-input'], input[placeholder='Enter your full name']").first();
+    this.emailInput = page.locator("[data-testid='profile-email-input'], input[type='email']").first();
+    this.phoneInput = page.locator("[data-testid='profile-phone-input'], input[placeholder*='+91']").first();
+    this.saveBtn = page.locator("[data-testid='profile-save-btn']").or(page.getByRole("button", { name: /Save Changes|Save Profile|Update Profile/i })).first();
+    this.successBanner = page.locator("[data-testid='profile-success-msg']").or(page.getByText(/Profile updated|Saved|successfully/i)).first();
+    this.errorBanner = page.locator("[data-testid='profile-error-msg'], [role='alert']:not(#__next-route-announcer__)").first();
   }
 
   public override async navigate(): Promise<void> {
     await super.navigate();
-    await this.page.waitForLoadState("domcontentloaded");
+    await this.page.waitForLoadState("load");
   }
 
   public async updateProfile(data: { fullName?: string; phone?: string }): Promise<void> {

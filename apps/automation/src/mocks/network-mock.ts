@@ -2538,7 +2538,9 @@ export class NetworkMockHelper {
       const urlObj = new URL(route.request().url());
       const sub = (urlObj.pathname.split("/admin/customers")[1] || "").replace(/^\//, "");
       const idPart = sub.split("/")[0];
-      const customers = state.users.filter((u: any) => u.role === "CUSTOMER");
+      const customers = state.users
+        .filter((u: any) => u.role === "CUSTOMER")
+        .map((u: any) => ({ ...u, _count: u._count || { orders: adminOrders.length } }));
       if (idPart) {
         const target = customers.find((c: any) => c.id === idPart) || customers[0];
         if (method === "PATCH" || method === "PUT") {

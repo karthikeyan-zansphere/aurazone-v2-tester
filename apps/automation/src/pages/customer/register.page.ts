@@ -14,12 +14,12 @@ export class CustomerRegisterPage extends BasePage {
     this.emailInput = page.locator("[data-testid='signup-email-input'], input[type='email']");
     this.passwordInput = page.locator("[data-testid='signup-password-input'], input[type='password']");
     this.submitBtn = page.locator("[data-testid='signup-submit-btn'], button[type='submit']");
-    this.errorMessage = page.locator("[data-testid='signup-error-alert']");
+    this.errorMessage = page.locator("[data-testid='signup-error-alert']").or(page.locator("[role='alert'], div.bg-red-50, .text-red-600, .text-red-500")).first();
   }
 
   public override async navigate(): Promise<void> {
     await super.navigate();
-    await this.page.waitForLoadState("load");
+    await this.page.waitForLoadState("networkidle");
     await this.emailInput.waitFor({ state: "visible", timeout: 8000 });
   }
 
