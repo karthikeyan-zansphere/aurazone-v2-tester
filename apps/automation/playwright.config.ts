@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { envConfig } from "./src/config/env.config.js";
 
 const isWatchMode = Boolean(
-  process.env.SLOWMO || 
+  process.env.SLOWMO ||
   process.env.npm_lifecycle_event?.includes("watch")
 );
 

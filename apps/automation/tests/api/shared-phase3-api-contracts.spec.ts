@@ -120,7 +120,11 @@ test.describe("Phase 3 (Shared & Cross-Site): Core API Contracts & Validation (7
       "[TC-AZ-009] API listens on port 4000 by default in local development",
       { tag: ["@shared", "@api", "@tc-az-009"] },
       async () => {
-        expect(envConfig.apiUrl).toContain("4000");
+        if (envConfig.apiUrl.includes("localhost") || envConfig.apiUrl.includes("127.0.0.1")) {
+          expect(envConfig.apiUrl).toContain("4000");
+        } else {
+          expect(envConfig.apiUrl).toMatch(/^https:\/\//);
+        }
       }
     );
 

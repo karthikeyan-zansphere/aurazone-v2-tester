@@ -15,7 +15,9 @@ export class AdminLoginPage extends BasePage {
     this.emailInput = page.locator("input[name='email'], input[type='email'], [data-testid='admin-email'], [data-testid='admin-email-input']");
     this.passwordInput = page.locator("input[name='password'], input[type='password'], [data-testid='admin-password'], [data-testid='admin-password-input']");
     this.submitBtn = page.locator("button[type='submit'], button:has-text('Sign In'), button:has-text('Login'), [data-testid='admin-login-submit']");
-    this.errorMessage = page.locator("[data-testid='admin-login-error']");
+    this.errorMessage = page
+      .locator("[data-testid='admin-login-error']")
+      .or(page.getByText(/invalid|access denied|admin role|required|failed|error/i).first());
     this.emailError = page.locator("[data-testid='email-error'], .email-error");
     this.passwordError = page.locator("[data-testid='password-error'], .password-error");
   }
