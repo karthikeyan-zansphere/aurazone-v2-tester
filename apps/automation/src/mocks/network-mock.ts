@@ -2769,7 +2769,26 @@ export class NetworkMockHelper {
         route,
         {
           success: true,
-          data: [{ id: "audit-1", actorId: caller.id, action: "UPDATE_STORE", entityType: "Store", createdAt: "2026-10-01T10:00:00.000Z" }],
+          data: [
+            {
+              id: "audit-1",
+              actorId: caller.id,
+              action: "UPDATE",
+              entity: "STORE",
+              entityType: "Store",
+              entityId: "store-mock-1",
+              entityName: "Aura Shoes",
+              changes: null,
+              note: "Updated store settings",
+              createdAt: "2026-10-01T10:00:00.000Z",
+              admin: {
+                id: caller.id,
+                fullName: caller.fullName || "Super Admin",
+                email: caller.email || "admin@aurazone.com",
+                avatar: null,
+              },
+            },
+          ],
         },
         200,
         latency

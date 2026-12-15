@@ -1,8 +1,8 @@
-import { test, expect } from "../../src/fixtures/test-fixtures.js";
-import { envConfig } from "../../src/config/env.config.js";
-import { AdminLoginPage } from "../../src/pages/admin/admin-login.page.js";
-import { AdminDashboardPage } from "../../src/pages/admin/admin-dashboard.page.js";
-import { mockSuperAdminUser, mockStoreManagerUser, mockOrders } from "../../src/mocks/mock-data.js";
+import { test, expect } from "../../../src/fixtures/test-fixtures.js";
+import { envConfig } from "../../../src/config/env.config.js";
+import { AdminLoginPage } from "../../../src/pages/admin/admin-login.page.js";
+import { AdminDashboardPage } from "../../../src/pages/admin/admin-dashboard.page.js";
+import { mockSuperAdminUser, mockStoreManagerUser, mockOrders } from "../../../src/mocks/mock-data.js";
 
 /**
  * ==============================================================================
@@ -28,12 +28,6 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
   //  1. ADMIN APPLICATION FOUNDATION (12 Tests: TC-AZ-348 to TC-AZ-359)
   // ============================================================================
   test.describe("1. Admin Application Foundation", () => {
-    test("[TC-AZ-348] Admin dashboard loads at the admin URL", { tag: ["@admin", "@smoke", "@tc-az-348"] }, async ({ page }) => {
-      await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "domcontentloaded" });
-      const title = page.locator("h1:has-text('AuraZone')");
-      await expect(title).toBeVisible();
-      await expect(page.locator("h2:has-text('Sign in')")).toBeVisible();
-    });
 
     test("[TC-AZ-349] Admin app reads API location from NEXT_PUBLIC_API_URL", { tag: ["@admin", "@tc-az-349"] }, async ({ page }) => {
       const apiRequests: string[] = [];
@@ -57,18 +51,6 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
     test("[TC-AZ-350] Admin app runs locally on port 3001", { tag: ["@admin", "@tc-az-350"] }, async ({ page }) => {
       await page.goto(`${envConfig.adminWebUrl}/login`, { waitUntil: "domcontentloaded" });
       expect(page.url()).toContain(envConfig.adminHost);
-    });
-
-    test("[TC-AZ-351] Store Manager logs in to the admin dashboard", { tag: ["@admin", "@smoke", "@tc-az-351"] }, async ({ page, mockAdminPanel }) => {
-      await mockAdminPanel({ authenticated: false, role: "SUPER_ADMIN" });
-      const loginPage = new AdminLoginPage(page);
-      await loginPage.navigate();
-
-      await loginPage.login(mockSuperAdminUser.email, "Admin@123");
-
-      await expect(page).toHaveURL(envConfig.adminHomeRegex);
-      await expect(page.locator("header")).toBeVisible();
-      await expect(page.locator("aside")).toBeVisible();
     });
 
     test("[TC-AZ-352] Admin login with wrong password", { tag: ["@admin", "@tc-az-352"] }, async ({ page }) => {
@@ -280,12 +262,6 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
   //  3. DASHBOARD WIDGETS, SIDEBAR, GLOBAL SEARCH & STORE CREATION/CONFIG (18 Tests)
   // ============================================================================
   test.describe("3. Dashboard, Global Search & Multi-Store Management", () => {
-    test("[TC-AZ-914] Admin Dashboard KPI cards and Recent Orders links match live data", { tag: ["@admin", "@smoke", "@tc-az-914"] }, async ({ page, mockAdminPanel }) => {
-      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
-      await page.goto(`${envConfig.adminWebUrl}/`, { waitUntil: "load" });
-      await expect(page.locator("h1:has-text('Dashboard')")).toBeVisible();
-      await expect(page.getByText(/Recent Orders/i).first()).toBeVisible();
-    });
 
     test("[TC-AZ-916] Admin Dashboard handles empty/zero-record datasets without NaN or errors", { tag: ["@admin", "@edge", "@tc-az-916"] }, async ({ page, mockAdminPanel }) => {
       await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
@@ -330,21 +306,6 @@ test.describe("Phase 1 (Admin): Admin Foundation, Authentication & Store Manager
         const res = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/search?q=Pro")).status);
         expect(res).toBe(200);
       }
-    });
-
-    test("[TC-AZ-843] Super Admin creates a new store via StoreFormModal on /stores", { tag: ["@admin", "@smoke", "@tc-az-843"] }, async ({ page, mockAdminPanel }) => {
-      await mockAdminPanel({ authenticated: true, role: "SUPER_ADMIN" });
-      await page.goto(`${envConfig.adminWebUrl}/stores`, { waitUntil: "load" });
-      const newBtn = page.getByRole("button", { name: /New Store|Add Store|Create Store/i }).first();
-      await expect(newBtn).toBeVisible();
-      await newBtn.click();
-      await page.locator("input[placeholder*='Aura Fashion' i], #store-form input").first().fill("Aura Tech");
-      const [res] = await Promise.all([
-        page.waitForResponse((r) => r.url().includes("/api/v1/admin/stores") && r.request().method() === "POST"),
-        page.locator("#store-form button[type='submit'], button:has-text('Create Store'), button:has-text('Save')").last().click(),
-      ]);
-      expect(res.status()).toBe(201);
-      await expect(page.getByText("Aura Tech").first()).toBeVisible();
     });
 
     test("[TC-AZ-844] Creating a store with duplicate slug returns 409 Conflict", { tag: ["@admin", "@negative", "@tc-az-844"] }, async ({ page, mockAdminPanel }) => {

@@ -1,11 +1,11 @@
-import { test, expect } from "../../src/fixtures/test-fixtures.js";
-import { envConfig } from "../../src/config/env.config.js";
-import { ProductDetailPage } from "../../src/pages/customer/product-detail.page.js";
-import { CartPage } from "../../src/pages/customer/cart.page.js";
-import { CatalogPage } from "../../src/pages/customer/catalog.page.js";
-import { CustomerLoginPage } from "../../src/pages/customer/login.page.js";
-import { mockProducts } from "../../src/mocks/mock-data.js";
-import { NetworkMockHelper } from "../../src/mocks/network-mock.js";
+import { test, expect } from "../../../src/fixtures/test-fixtures.js";
+import { envConfig } from "../../../src/config/env.config.js";
+import { ProductDetailPage } from "../../../src/pages/customer/product-detail.page.js";
+import { CartPage } from "../../../src/pages/customer/cart.page.js";
+import { CatalogPage } from "../../../src/pages/customer/catalog.page.js";
+import { CustomerLoginPage } from "../../../src/pages/customer/login.page.js";
+import { mockProducts } from "../../../src/mocks/mock-data.js";
+import { NetworkMockHelper } from "../../../src/mocks/network-mock.js";
 
 /**
  * ==============================================================================
@@ -26,15 +26,6 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
   //  1. PRODUCT DETAILS PAGE, VARIANTS & DEEP LINKS (TC-AZ-193 to TC-AZ-204)
   // ============================================================================
   test.describe("1. Product Details Page & Deep Links", () => {
-    test("[TC-AZ-193] Details page shows product information", { tag: ["@customer", "@smoke", "@tc-az-193"] }, async ({ page }) => {
-      const detailsPage = new ProductDetailPage(page);
-      await detailsPage.navigateToProduct("pro-running-sneakers");
-
-      await expect(detailsPage.title).toBeVisible();
-      await expect(detailsPage.title).toHaveText(/Pro Running Sneakers/i);
-      await expect(detailsPage.price).toBeVisible();
-      await expect(detailsPage.price).toContainText("₹");
-    });
 
     test("[TC-AZ-194] Details page shows availability", { tag: ["@customer", "@tc-az-194"] }, async ({ page }) => {
       const detailsPage = new ProductDetailPage(page);
@@ -136,14 +127,6 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
   //  2. QUANTITY SELECTOR & STOCK BOUNDARIES (TC-AZ-205 to TC-AZ-212)
   // ============================================================================
   test.describe("2. Quantity Selector & Stock Limits", () => {
-    test("[TC-AZ-205] Quantity selector default value is 1", { tag: ["@customer", "@smoke", "@tc-az-205"] }, async ({ page }) => {
-      const detailsPage = new ProductDetailPage(page);
-      await detailsPage.navigateToProduct("pro-running-sneakers");
-
-      await expect(detailsPage.quantityValue).toBeVisible();
-      const qty = await detailsPage.getQuantity();
-      expect(qty).toBe(1);
-    });
 
     test("[TC-AZ-206] Quantity 0 on details page is prevented", { tag: ["@customer", "@tc-az-206"] }, async ({ page }) => {
       const detailsPage = new ProductDetailPage(page);
@@ -223,15 +206,6 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
   //  3. SHOPPING CART LINE ITEMS, TOTALS & ACTIONS (TC-AZ-213 to TC-AZ-226)
   // ============================================================================
   test.describe("3. Shopping Cart Line Items & Totals", () => {
-    test("[TC-AZ-213] Add a product to an empty cart", { tag: ["@customer", "@smoke", "@tc-az-213"] }, async ({ page, mockCustomerSite }) => {
-      await mockCustomerSite({ emptyCart: true });
-      const detailsPage = new ProductDetailPage(page);
-      await detailsPage.navigateToProduct("pro-running-sneakers");
-
-      await detailsPage.addToCart();
-      // Cart drawer opens and displays cart contents
-      await expect(page.getByText(/Your Cart/i)).toBeVisible({ timeout: 8000 });
-    });
 
     test("[TC-AZ-214] Adding the same product twice merges quantities (mocked UI)", { tag: ["@customer", "@mocked", "@tc-az-214"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ emptyCart: true });
@@ -857,16 +831,6 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       await expect(pdp.title).toBeVisible();
     });
 
-    test("[TC-AZ-902] Express Buy Now navigates authenticated customer directly to checkout", { tag: ["@customer", "@smoke", "@tc-az-902"] }, async ({ page }) => {
-      await loginCustomer(page);
-      const pdp = new ProductDetailPage(page);
-      await pdp.navigateToProduct(mockProducts[0].slug);
-      const buyNowBtn = page.getByRole("button", { name: /Buy Now/i });
-      await expect(buyNowBtn).toBeVisible();
-      await buyNowBtn.click();
-      await expect(page).toHaveURL(/\/checkout/);
-    });
-
     test("[TC-AZ-903] Unauthenticated guest clicking Buy Now is prompted to sign in and preserves intent", { tag: ["@customer", "@tc-az-903"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: false });
       const pdp = new ProductDetailPage(page);
@@ -934,4 +898,3 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
     });
   });
 });
-

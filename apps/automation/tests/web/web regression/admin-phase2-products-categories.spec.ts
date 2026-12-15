@@ -1,8 +1,8 @@
-import { test, expect } from "../../src/fixtures/test-fixtures.js";
-import { AdminProductsPage } from "../../src/pages/admin/admin-products.page.js";
-import { AdminCategoriesPage } from "../../src/pages/admin/admin-categories.page.js";
-import { NetworkMockHelper, type SharedMockState } from "../../src/mocks/network-mock.js";
-import { envConfig } from "../../src/config/env.config.js";
+import { test, expect } from "../../../src/fixtures/test-fixtures.js";
+import { AdminProductsPage } from "../../../src/pages/admin/admin-products.page.js";
+import { AdminCategoriesPage } from "../../../src/pages/admin/admin-categories.page.js";
+import { NetworkMockHelper, type SharedMockState } from "../../../src/mocks/network-mock.js";
+import { envConfig } from "../../../src/config/env.config.js";
 
 /**
  * ==============================================================================
@@ -44,22 +44,6 @@ test.describe("Phase 2 (Admin): Product & Category Management", () => {
       await expect(page.locator("table")).toContainText("Active");
       await expect(page.locator("table")).toContainText("Unreleased Prototype Jacket");
       await expect(page.locator("table")).toContainText("Inactive");
-    });
-
-    test("[TC-AZ-363] Create product with valid data", { tag: ["@admin", "@smoke", "@tc-az-363"] }, async ({ page }) => {
-      const productsPage = new AdminProductsPage(page);
-      await productsPage.navigateToStoreProducts("store-mock-1");
-
-      await productsPage.createProduct({
-        name: "Leather Trail Boots",
-        categoryLabel: "Sneakers",
-        description: "Rugged waterproof leather trail boots.",
-        price: "19.99",
-        stock: "10",
-      });
-
-      await expect(page.locator("form[data-testid='product-form']")).not.toBeVisible();
-      await expect(page.getByText("Leather Trail Boots")).toBeVisible();
     });
 
     test("[TC-AZ-364] Create product with empty name", { tag: ["@admin", "@tc-az-364"] }, async ({ page }) => {
@@ -611,14 +595,6 @@ test.describe("Phase 2 (Admin): Product & Category Management", () => {
   //  2. CATEGORY MANAGEMENT (11 Tests: TC-AZ-394 to TC-AZ-404)
   // ============================================================================
   test.describe("2. Category Management", () => {
-    test("[TC-AZ-394] Create category with valid name", { tag: ["@admin", "@smoke", "@tc-az-394"] }, async ({ page }) => {
-      const catPage = new AdminCategoriesPage(page);
-      await catPage.navigate();
-
-      await catPage.createCategory("Footwear");
-      await expect(catPage.form).not.toBeVisible();
-      await expect(catPage.categoryRows.filter({ hasText: "Footwear" })).toBeVisible();
-    });
 
     test("[TC-AZ-395] Create category with empty name", { tag: ["@admin", "@tc-az-395"] }, async ({ page }) => {
       const catPage = new AdminCategoriesPage(page);
@@ -858,10 +834,6 @@ test.describe("Phase 2 (Admin): Product & Category Management", () => {
   //  3. INVENTORY, REVIEWS MODERATION & COUPONS MANAGEMENT (15 Tests)
   // ============================================================================
   test.describe("3. Inventory, Reviews Moderation & Coupons", () => {
-    test("[TC-AZ-871] Admin views variant stock levels and low-stock indicators on /inventory", { tag: ["@admin", "@smoke", "@tc-az-871"] }, async ({ page }) => {
-      await page.goto(`${envConfig.adminWebUrl}/inventory`, { waitUntil: "load" });
-      await expect(page.locator("h1:has-text('Inventory')")).toBeVisible();
-    });
 
     test("[TC-AZ-872] Admin updates variant stock quantity on /inventory", { tag: ["@admin", "@tc-az-872"] }, async ({ page }) => {
       await page.goto(`${envConfig.adminWebUrl}/inventory`, { waitUntil: "load" });
@@ -925,20 +897,6 @@ test.describe("Phase 2 (Admin): Product & Category Management", () => {
       await page.goto(`${envConfig.adminWebUrl}/reviews`, { waitUntil: "load" });
       const status = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/reviews/rev-admin-2", { method: "DELETE" })).status);
       expect(status).toBe(200);
-    });
-
-    test("[TC-AZ-853] Admin creates a new coupon campaign on /coupons", { tag: ["@admin", "@smoke", "@tc-az-853"] }, async ({ page }) => {
-      await page.goto(`${envConfig.adminWebUrl}/coupons`, { waitUntil: "load" });
-      await expect(page.locator("h1:has-text('Coupons & Promotions')")).toBeVisible();
-      const status = await page.evaluate(async () => {
-        const r = await fetch("http://localhost:4000/api/v1/admin/coupons", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: "FESTIVE20", discountType: "PERCENTAGE", discountValue: 20, startDate: "2026-01-01", endDate: "2027-01-01" }),
-        });
-        return r.status;
-      });
-      expect(status).toBe(201);
     });
 
     test("[TC-AZ-854] Duplicate coupon code returns 409 Conflict", { tag: ["@admin", "@negative", "@tc-az-854"] }, async ({ page }) => {

@@ -1,10 +1,10 @@
-import { test, expect } from "../../src/fixtures/test-fixtures.js";
-import { envConfig } from "../../src/config/env.config.js";
-import { CustomerRegisterPage } from "../../src/pages/customer/register.page.js";
-import { CustomerLoginPage } from "../../src/pages/customer/login.page.js";
-import { CustomerProfilePage } from "../../src/pages/customer/profile.page.js";
-import { mockCustomerUser } from "../../src/mocks/mock-data.js";
-import { NetworkMockHelper } from "../../src/mocks/network-mock.js";
+import { test, expect } from "../../../src/fixtures/test-fixtures.js";
+import { envConfig } from "../../../src/config/env.config.js";
+import { CustomerRegisterPage } from "../../../src/pages/customer/register.page.js";
+import { CustomerLoginPage } from "../../../src/pages/customer/login.page.js";
+import { CustomerProfilePage } from "../../../src/pages/customer/profile.page.js";
+import { mockCustomerUser } from "../../../src/mocks/mock-data.js";
+import { NetworkMockHelper } from "../../../src/mocks/network-mock.js";
 
 /**
  * ==============================================================================
@@ -25,20 +25,6 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
   //  1. CUSTOMER REGISTRATION (TC-AZ-243 to TC-AZ-258)
   // ============================================================================
   test.describe("1. Customer Registration", () => {
-    test("[TC-AZ-243] Register a new customer with valid data", { tag: ["@customer", "@smoke", "@tc-az-243"] }, async ({ page }) => {
-      const registerPage = new CustomerRegisterPage(page);
-      await registerPage.navigate();
-      await page.waitForLoadState("load");
-
-      await registerPage.register({
-        fullName: "Rahul Sharma",
-        email: "rahul.sharma@example.com",
-        password: "Password@123",
-      });
-
-      // Successful signup redirects to verification notice
-      await expect(page).toHaveURL(/\/verify|\//);
-    });
 
     test("[TC-AZ-244] Registration with already registered email", { tag: ["@customer", "@tc-az-244"] }, async ({ page }) => {
       const registerPage = new CustomerRegisterPage(page);
@@ -214,14 +200,6 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
   //  2. CUSTOMER LOGIN & SESSIONS (TC-AZ-259 to TC-AZ-274)
   // ============================================================================
   test.describe("2. Customer Login & Sessions", () => {
-    test("[TC-AZ-259] Login with valid credentials", { tag: ["@customer", "@smoke", "@tc-az-259"] }, async ({ page }) => {
-      const loginPage = new CustomerLoginPage(page);
-      await loginPage.navigate();
-
-      await loginPage.login("arjun.patel@example.com", "Customer@123");
-      await expect(page).toHaveURL(envConfig.webHomeRegex);
-      await expect(loginPage.userMenuBtn).toBeVisible();
-    });
 
     test("[TC-AZ-260] Login with wrong password", { tag: ["@customer", "@tc-az-260"] }, async ({ page }) => {
       const loginPage = new CustomerLoginPage(page);
@@ -314,15 +292,6 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       await expect(loginPage.userMenuBtn).toBeVisible();
     });
 
-    test("[TC-AZ-271] Logout ends the session", { tag: ["@customer", "@smoke", "@tc-az-271"] }, async ({ page, mockCustomerSite }) => {
-      await mockCustomerSite({ authenticated: true });
-      await page.goto(envConfig.webUrl, { waitUntil: "domcontentloaded" });
-
-      const loginPage = new CustomerLoginPage(page);
-      await loginPage.logout();
-      await expect(page.locator("[data-testid='navbar-account-link'], header a[href*='/profile'], header a[href*='/login']").first()).toBeVisible();
-    });
-
     test("[TC-AZ-272] Back button after logout does not reveal protected data", { tag: ["@customer", "@security", "@tc-az-272"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
       await page.goto(`${envConfig.webUrl}/profile`, { waitUntil: "domcontentloaded" });
@@ -354,15 +323,6 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
   //  3. CUSTOMER PROFILE (TC-AZ-277 to TC-AZ-287)
   // ============================================================================
   test.describe("3. Customer Profile", () => {
-    test("[TC-AZ-277] Profile page shows account details", { tag: ["@customer", "@smoke", "@tc-az-277"] }, async ({ page, mockCustomerSite }) => {
-      await mockCustomerSite({ authenticated: true });
-      const profilePage = new CustomerProfilePage(page);
-      await profilePage.navigate();
-
-      await expect(profilePage.nameInput).toBeVisible();
-      await expect(profilePage.nameInput).toHaveValue(mockCustomerUser.fullName);
-      await expect(profilePage.emailInput).toHaveValue(mockCustomerUser.email);
-    });
 
     test("[TC-AZ-278] Update profile name with valid value", { tag: ["@customer", "@tc-az-278"] }, async ({ page, mockCustomerSite }) => {
       await mockCustomerSite({ authenticated: true });
@@ -594,15 +554,6 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
       await expect(page).toHaveURL(envConfig.webHomeRegex);
     };
 
-    test("[TC-AZ-938] Customer Sign Up route /signup loads Create Account form (regression for /register 404)", { tag: ["@customer", "@smoke", "@tc-az-938"] }, async ({ page }) => {
-      const registerPage = new CustomerRegisterPage(page);
-      await registerPage.navigate();
-      await expect(page).toHaveURL(/\/signup/);
-      await expect(registerPage.nameInput).toBeVisible();
-      await expect(registerPage.emailInput).toBeVisible();
-      await expect(registerPage.passwordInput).toBeVisible();
-    });
-
     test("[TC-AZ-828] Forgot password form submits reset request for registered email", { tag: ["@customer", "@tc-az-828"] }, async ({ page }) => {
       await page.goto(`${envConfig.webUrl}/forgot-password`, { waitUntil: "load" });
       await page.locator("input[type='email'], input[placeholder='you@example.com']").first().fill(envConfig.users.customer.email);
@@ -762,4 +713,3 @@ test.describe("Phase 3: Customer Registration, Authentication & Profile", () => 
     });
   });
 });
-

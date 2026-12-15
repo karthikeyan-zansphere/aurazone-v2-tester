@@ -1,11 +1,11 @@
-import { test, expect } from "../../src/fixtures/test-fixtures.js";
-import { AdminLoginPage } from "../../src/pages/admin/admin-login.page.js";
-import { AdminDashboardPage } from "../../src/pages/admin/admin-dashboard.page.js";
-import { AdminUsersPage } from "../../src/pages/admin/admin-users.page.js";
-import { AdminProductsPage } from "../../src/pages/admin/admin-products.page.js";
-import { NetworkMockHelper, type SharedMockState } from "../../src/mocks/network-mock.js";
-import { mockCustomerUser, mockStoreManagerUser, mockSuperAdminUser } from "../../src/mocks/mock-data.js";
-import { envConfig } from "../../src/config/env.config.js";
+import { test, expect } from "../../../src/fixtures/test-fixtures.js";
+import { AdminLoginPage } from "../../../src/pages/admin/admin-login.page.js";
+import { AdminDashboardPage } from "../../../src/pages/admin/admin-dashboard.page.js";
+import { AdminUsersPage } from "../../../src/pages/admin/admin-users.page.js";
+import { AdminProductsPage } from "../../../src/pages/admin/admin-products.page.js";
+import { NetworkMockHelper, type SharedMockState } from "../../../src/mocks/network-mock.js";
+import { mockCustomerUser, mockStoreManagerUser, mockSuperAdminUser } from "../../../src/mocks/mock-data.js";
+import { envConfig } from "../../../src/config/env.config.js";
 import fs from "fs";
 import path from "path";
 
@@ -96,18 +96,6 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
   //  1. ADMINISTRATIVE USER MANAGEMENT (28 Tests)
   // ============================================================================
   test.describe("1. Administrative User Management", () => {
-    test("[TC-AZ-431] Super Admin logs in to the admin dashboard", { tag: ["@admin", "@smoke", "@tc-az-431"] }, async ({ page }) => {
-      await NetworkMockHelper.mockAdminPanel(page, { authenticated: false, sharedState });
-      const loginPage = new AdminLoginPage(page);
-      await loginPage.navigate();
-      await loginPage.login("admin@aurazone.com", "Admin@123");
-
-      await expect(page).toHaveURL(envConfig.adminHomeRegex);
-      const dashboard = new AdminDashboardPage(page);
-      await expect(dashboard.navProducts).toBeVisible();
-      await expect(dashboard.navOrders).toBeVisible();
-      await expect(page.locator("aside")).toBeVisible();
-    });
 
     test("[TC-AZ-432] Super Admin sees administrative user management", { tag: ["@admin", "@tc-az-432"] }, async ({ page }) => {
       const dashboard = new AdminDashboardPage(page);
@@ -497,11 +485,6 @@ test.describe("Phase 4 (Admin): Administrative Users & RBAC Matrix", () => {
   });
 
   test.describe("4. Customers Directory, Notifications & Settings", () => {
-    test("[TC-AZ-885] Admin searches and paginates customers directory on /customers", { tag: ["@admin", "@smoke", "@tc-az-885"] }, async ({ page }) => {
-      await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });
-      await page.goto(`${envConfig.adminWebUrl}/customers`, { waitUntil: "load" });
-      await expect(page.locator("h1:has-text('Customers')")).toBeVisible();
-    });
 
     test("[TC-AZ-886] Admin views customer profile details and order history", { tag: ["@admin", "@tc-az-886"] }, async ({ page }) => {
       await NetworkMockHelper.mockAdminPanel(page, { authenticated: true, role: "SUPER_ADMIN", sharedState });

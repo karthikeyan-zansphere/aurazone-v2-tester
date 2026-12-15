@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 import fs from "fs";
 import path from "path";
 import { signupSchema, addressSchema, loginSchema } from "@aurazone/validators";
-import { NetworkMockHelper, type SharedMockState } from "../../src/mocks/network-mock.js";
-import { envConfig } from "../../src/config/env.config.js";
+import { NetworkMockHelper, type SharedMockState } from "../../../src/mocks/network-mock.js";
+import { envConfig } from "../../../src/config/env.config.js";
 import {
   mockProducts,
   mockStores,
@@ -11,24 +11,24 @@ import {
   mockCustomerUser,
   mockSuperAdminUser,
   mockStoreManagerUser,
-} from "../../src/mocks/mock-data.js";
+} from "../../../src/mocks/mock-data.js";
 
 // Page objects
-import { HomePage } from "../../src/pages/customer/home.page.js";
-import { CatalogPage } from "../../src/pages/customer/catalog.page.js";
-import { ProductDetailPage } from "../../src/pages/customer/product-detail.page.js";
-import { CartPage } from "../../src/pages/customer/cart.page.js";
-import { CheckoutPage } from "../../src/pages/customer/checkout.page.js";
-import { CustomerOrdersPage } from "../../src/pages/customer/orders.page.js";
-import { CustomerLoginPage } from "../../src/pages/customer/login.page.js";
-import { CustomerRegisterPage } from "../../src/pages/customer/register.page.js";
+import { HomePage } from "../../../src/pages/customer/home.page.js";
+import { CatalogPage } from "../../../src/pages/customer/catalog.page.js";
+import { ProductDetailPage } from "../../../src/pages/customer/product-detail.page.js";
+import { CartPage } from "../../../src/pages/customer/cart.page.js";
+import { CheckoutPage } from "../../../src/pages/customer/checkout.page.js";
+import { CustomerOrdersPage } from "../../../src/pages/customer/orders.page.js";
+import { CustomerLoginPage } from "../../../src/pages/customer/login.page.js";
+import { CustomerRegisterPage } from "../../../src/pages/customer/register.page.js";
 
-import { AdminLoginPage } from "../../src/pages/admin/admin-login.page.js";
-import { AdminDashboardPage } from "../../src/pages/admin/admin-dashboard.page.js";
-import { AdminProductsPage } from "../../src/pages/admin/admin-products.page.js";
-import { AdminOrdersPage } from "../../src/pages/admin/admin-orders.page.js";
-import { AdminUsersPage } from "../../src/pages/admin/admin-users.page.js";
-import { AdminCategoriesPage } from "../../src/pages/admin/admin-categories.page.js";
+import { AdminLoginPage } from "../../../src/pages/admin/admin-login.page.js";
+import { AdminDashboardPage } from "../../../src/pages/admin/admin-dashboard.page.js";
+import { AdminProductsPage } from "../../../src/pages/admin/admin-products.page.js";
+import { AdminOrdersPage } from "../../../src/pages/admin/admin-orders.page.js";
+import { AdminUsersPage } from "../../../src/pages/admin/admin-users.page.js";
+import { AdminCategoriesPage } from "../../../src/pages/admin/admin-categories.page.js";
 
 test.describe("Phase 1 (Shared & Cross-Site): Cross-Site End-to-End & Integration (37 Tests)", () => {
   let sharedState: SharedMockState;

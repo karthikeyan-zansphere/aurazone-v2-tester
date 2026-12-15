@@ -1,13 +1,13 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { AdminLoginPage } from "../../src/pages/admin/admin-login.page.js";
-import { AdminDashboardPage } from "../../src/pages/admin/admin-dashboard.page.js";
-import { AdminProductsPage } from "../../src/pages/admin/admin-products.page.js";
-import { AdminOrdersPage } from "../../src/pages/admin/admin-orders.page.js";
-import { AdminUsersPage } from "../../src/pages/admin/admin-users.page.js";
-import { NetworkMockHelper, type SharedMockState } from "../../src/mocks/network-mock.js";
-import { envConfig } from "../../src/config/env.config.js";
-import { mockSuperAdminUser } from "../../src/mocks/mock-data.js";
+import { AdminLoginPage } from "../../../src/pages/admin/admin-login.page.js";
+import { AdminDashboardPage } from "../../../src/pages/admin/admin-dashboard.page.js";
+import { AdminProductsPage } from "../../../src/pages/admin/admin-products.page.js";
+import { AdminOrdersPage } from "../../../src/pages/admin/admin-orders.page.js";
+import { AdminUsersPage } from "../../../src/pages/admin/admin-users.page.js";
+import { NetworkMockHelper, type SharedMockState } from "../../../src/mocks/network-mock.js";
+import { envConfig } from "../../../src/config/env.config.js";
+import { mockSuperAdminUser } from "../../../src/mocks/mock-data.js";
 
 test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Accessibility", () => {
   let sharedState: SharedMockState;
@@ -220,11 +220,6 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
   //  5. ANALYTICS, STOREFRONT CMS BUILDER, AUDIT LOGS & EXPORTS (14 Tests)
   // ============================================================================
   test.describe("5. Analytics, Storefront CMS, Audit Logs & CSV Exports", () => {
-    test("[TC-AZ-875] Analytics dashboard /analytics renders KPIs including AOV, revenue, and top products", { tag: ["@admin", "@smoke", "@tc-az-875"] }, async ({ page }) => {
-      await page.goto(`${envConfig.adminWebUrl}/analytics`, { waitUntil: "load" });
-      await expect(page.locator("h1:has-text('Analytics')")).toBeVisible();
-      await expect(page.locator("body")).not.toContainText("NaN");
-    });
 
     test("[TC-AZ-877] Analytics top products are ranked by revenue", { tag: ["@admin", "@tc-az-877"] }, async ({ page }) => {
       await page.goto(`${envConfig.adminWebUrl}/analytics`, { waitUntil: "load" });
@@ -238,11 +233,6 @@ test.describe("Phase 5 (Admin): Super Admin Flows, Security, Responsive & Access
       await page.goto(`${envConfig.adminWebUrl}/analytics`, { waitUntil: "load" });
       const status = await page.evaluate(async () => (await fetch("http://localhost:4000/api/v1/admin/analytics?range=7d")).status);
       expect(status).toBe(200);
-    });
-
-    test("[TC-AZ-879] Admin lists storefront CMS sections on /storefront", { tag: ["@admin", "@smoke", "@tc-az-879"] }, async ({ page }) => {
-      await page.goto(`${envConfig.adminWebUrl}/storefront`, { waitUntil: "load" });
-      await expect(page.locator("h1:has-text('Storefront Builder')")).toBeVisible();
     });
 
     test("[TC-AZ-880] Admin creates a new storefront CMS section on /storefront/new", { tag: ["@admin", "@tc-az-880"] }, async ({ page }) => {

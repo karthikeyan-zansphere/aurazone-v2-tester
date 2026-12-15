@@ -31,16 +31,16 @@
 
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { NetworkMockHelper, type SharedMockState } from "../../src/mocks/network-mock.js";
-import { envConfig } from "../../src/config/env.config.js";
+import { NetworkMockHelper, type SharedMockState } from "../../../src/mocks/network-mock.js";
+import { envConfig } from "../../../src/config/env.config.js";
 import {
   mockProducts,
   mockStores,
   mockCategories,
   mockCustomerUser,
   mockSuperAdminUser,
-} from "../../src/mocks/mock-data.js";
-import { AdminProductsPage } from "../../src/pages/admin/admin-products.page.js";
+} from "../../../src/mocks/mock-data.js";
+import { AdminProductsPage } from "../../../src/pages/admin/admin-products.page.js";
 
 test.describe("Phase 2 (Shared & Cross-Site): UI Consistency & Accessibility (19 Tests)", () => {
   let sharedState: SharedMockState;
