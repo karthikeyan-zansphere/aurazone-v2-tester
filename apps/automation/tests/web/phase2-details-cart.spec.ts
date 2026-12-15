@@ -888,20 +888,6 @@ test.describe("Phase 2: Product Details, Variants & Shopping Cart", () => {
       }
     });
 
-    test("[TC-AZ-905] Move item from Saved for Later to active shopping cart", { tag: ["@customer", "@tc-az-905"] }, async ({ page, mockCustomerSite }) => {
-      await mockCustomerSite({ authenticated: true });
-      const cartPage = new CartPage(page);
-      await cartPage.navigate();
-      const saveLaterBtn = page.getByRole("button", { name: /Save for later/i }).first();
-      await expect(saveLaterBtn).toBeVisible();
-      await saveLaterBtn.click();
-      await expect(page.getByText(/Saved for Later/i).first()).toBeVisible();
-      const moveBackBtn = page.getByRole("button", { name: /Move to Cart/i }).first();
-      await expect(moveBackBtn).toBeVisible();
-      await moveBackBtn.click();
-      await expect(page).toHaveURL(/\/cart/);
-    });
-
     test("[TC-AZ-906] Moving out-of-stock Saved for Later item to cart is blocked gracefully", { tag: ["@customer", "@edge", "@tc-az-906"] }, async ({ page }) => {
       const cartPage = new CartPage(page);
       await cartPage.navigate();

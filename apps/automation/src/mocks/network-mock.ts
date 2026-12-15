@@ -1903,14 +1903,32 @@ export class NetworkMockHelper {
       await this.jsonResponse(route, { success: true, data: enriched }, 200, latency);
     });
 
-    // 8b. Inventory Management (supports setting stock to 0)
+    // 8b. Inventory Management (supports /admin/inventory/products, /admin/inventory/product/:id/zero, and flat /admin/inventory)
     await page.route("**/api/v1/admin/inventory**", async (route) => {
       const method = route.request().method();
       const urlObj = new URL(route.request().url());
       const subPath = urlObj.pathname.split("/admin/inventory")[1] || "";
+      const fallbackImgs = [{ url: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600" }];
+
+      // PATCH /admin/inventory/product/:productId/zero
+      const zeroMatch = subPath.match(/^\/product\/([^/]+)\/zero$/);
+      if (method === "PATCH" && zeroMatch) {
+        const productId = zeroMatch[1];
+        const prod = state.products.find((p: any) => p.id === productId);
+        if (prod) {
+          for (const v of prod.variants || []) {
+            v.stockQuantity = 0;
+            v.inventory = { ...(v.inventory || {}), quantity: 0, reserved: v.inventory?.reserved ?? 0 };
+          }
+          prod.stockQuantity = 0;
+        }
+        await this.jsonResponse(route, { success: true, data: { productId } }, 200, latency);
+        return;
+      }
+
       const variantId = subPath.replace(/^\//, "").split("/")[0];
 
-      if (method === "PATCH" && variantId) {
+      if (method === "PATCH" && variantId && variantId !== "products") {
         const body = route.request().postDataJSON() || {};
         const qty = Number(body.quantity ?? 0);
         if (isNaN(qty) || !Number.isInteger(qty) || qty < 0) {
@@ -1921,7 +1939,7 @@ export class NetworkMockHelper {
           const v = p.variants?.find((item: any) => item.id === variantId);
           if (v) {
             v.stockQuantity = qty;
-            v.inventory = { ...(v.inventory || {}), quantity: qty };
+            v.inventory = { ...(v.inventory || {}), quantity: qty, reserved: v.inventory?.reserved ?? 0 };
             p.stockQuantity = p.variants.reduce((sum: number, item: any) => sum + (item.inventory?.quantity ?? 0), 0);
             break;
           }
@@ -1931,22 +1949,116 @@ export class NetworkMockHelper {
       }
 
       const search = (urlObj.searchParams.get("search") || "").trim().toLowerCase();
+
+      // GET /admin/inventory/products (grouped by product with nested variants)
+      if (subPath.startsWith("/products")) {
+        const statusFilter = (urlObj.searchParams.get("status") || "all").toLowerCase();
+        let totalVariants = 0;
+        let lowStockCount = 0;
+        let outOfStockCount = 0;
+
+        const productRows = state.products
+          .map((p: any) => {
+            const variants = (p.variants || []).map((v: any) => {
+              const qty = v.inventory?.quantity ?? v.stockQuantity ?? 0;
+              const reserved = v.inventory?.reserved ?? 0;
+              totalVariants += 1;
+              if (qty === 0) outOfStockCount += 1;
+              else if (qty <= 10) lowStockCount += 1;
+              return {
+                id: v.id,
+                name: v.name || p.name,
+                sku: v.sku || "SKU-DEFAULT",
+                price: v.price ?? p.price ?? 999,
+                attributes: v.attributes || [],
+                images: v.images?.length ? v.images : p.images?.length ? p.images : fallbackImgs,
+                inventory: {
+                  id: v.inventory?.id || `inv-${v.id}`,
+                  quantity: qty,
+                  reserved,
+                  lowStockThreshold: v.inventory?.lowStockThreshold ?? 10,
+                },
+              };
+            });
+            return {
+              id: p.id,
+              name: p.name,
+              slug: p.slug,
+              images: p.images?.length ? p.images : fallbackImgs,
+              category: p.category || { id: p.categoryId || "cat-mock-1", name: "Sneakers", slug: "sneakers" },
+              store: p.store || { id: p.storeId || "store-mock-1", name: "Aura Shoes", slug: "shoes" },
+              variants,
+            };
+          })
+          .filter((p: any) => {
+            if (search) {
+              const matchesProduct = p.name.toLowerCase().includes(search);
+              const matchesSku = p.variants.some((v: any) => (v.sku || "").toLowerCase().includes(search));
+              if (!matchesProduct && !matchesSku) return false;
+            }
+            if (statusFilter === "out") {
+              return p.variants.length > 0 && p.variants.every((v: any) => (v.inventory?.quantity ?? 0) === 0);
+            }
+            if (statusFilter === "low") {
+              return p.variants.some((v: any) => {
+                const q = v.inventory?.quantity ?? 0;
+                return q > 0 && q <= 10;
+              });
+            }
+            return true;
+          });
+
+        await this.jsonResponse(
+          route,
+          {
+            success: true,
+            data: productRows,
+            meta: {
+              page: 1,
+              limit: 20,
+              total: productRows.length,
+              totalPages: 1,
+              totalProducts: productRows.length,
+              totalVariants,
+              lowStockCount,
+              outOfStockCount,
+            },
+          },
+          200,
+          latency
+        );
+        return;
+      }
+
       const items: any[] = [];
       for (const p of state.products) {
         for (const v of p.variants || []) {
           if (search && !p.name.toLowerCase().includes(search) && !(v.sku || "").toLowerCase().includes(search)) {
             continue;
           }
+          const itemImgs = v.images?.length ? v.images : p.images?.length ? p.images : fallbackImgs;
           items.push({
             id: v.inventory?.id || `inv-${v.id}`,
             quantity: v.inventory?.quantity ?? v.stockQuantity ?? 0,
+            reserved: v.inventory?.reserved ?? 0,
             lowStockThreshold: 5,
+            updatedAt: new Date().toISOString(),
+            variantId: v.id,
             variant: {
               id: v.id,
+              name: v.name || p.name,
               sku: v.sku || "SKU-DEFAULT",
-              price: v.price,
-              product: { id: p.id, name: p.name, slug: p.slug },
-              images: v.images || [],
+              price: v.price ?? p.price ?? 999,
+              attributes: v.attributes || [],
+              product: {
+                id: p.id,
+                name: p.name,
+                slug: p.slug,
+                images: itemImgs,
+                category: p.category || { id: p.categoryId || "cat-mock-1", name: "Sneakers", slug: "sneakers" },
+                store: p.store || { id: p.storeId || "store-mock-1", name: "Aura Shoes", slug: "shoes" },
+              },
+              images: itemImgs,
             },
           });
         }
@@ -2391,12 +2503,25 @@ export class NetworkMockHelper {
       {
         id: "shp-mock-1",
         orderId: adminOrders[0]?.id || "order-mock-1",
-        orderNumber: adminOrders[0]?.orderNumber || "AZ-2026-001",
+        orderNumber: adminOrders[0]?.orderNumber || "AZ-2026-MOCK-001",
         storeId: "store-mock-1",
         carrier: "BlueDart",
+        courierName: "BlueDart",
         trackingNumber: "BD123456789",
+        trackingUrl: "https://track.example.com/BD123456789",
         status: "IN_TRANSIT",
+        shippedAt: "2026-10-02T10:00:00.000Z",
+        deliveredAt: null,
         createdAt: "2026-10-02T10:00:00.000Z",
+        order: {
+          id: adminOrders[0]?.id || "order-mock-1",
+          orderNumber: adminOrders[0]?.orderNumber || "AZ-2026-MOCK-001",
+          totalAmount: adminOrders[0]?.totalAmount ?? 3499,
+          user: {
+            fullName: adminOrders[0]?.customerName || "Arjun Patel",
+            email: adminOrders[0]?.customerEmail || "arjun.patel@example.com",
+          },
+        },
       },
     ];
     await page.route("**/api/v1/admin/shipments**", async (route) => {
